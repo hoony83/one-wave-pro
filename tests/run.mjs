@@ -2,6 +2,7 @@
 //   node tests/run.mjs                      tests ../index.html through a temporary local server
 //   node tests/run.mjs --file other.html    tests another file
 //   node tests/run.mjs --url https://...    tests a published page
+//   add --only TEXT to run only the groups with that text in their name
 //   add --shots DIR to keep screenshots. Every expected value is worked out here, not with the page's own code.
 import { spawn } from 'node:child_process';
 import { createServer } from 'node:http';
@@ -22,8 +23,10 @@ if (!browser) throw new Error('no Edge or Chrome found (set BROWSER_EXE)');
 let server = null, url = arg('url');
 if (!url) {
   server = createServer((q, s) => {
-    if (q.url.split('?')[0] !== '/') { s.writeHead(404).end(); return; }
-    s.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' }).end(fs.readFileSync(file));
+    const name = q.url.split('?')[0].slice(1) || 'index.html';
+    const type = { 'index.html': 'text/html; charset=utf-8', 'sw.js': 'text/javascript', 'manifest.webmanifest': 'application/manifest+json', 'icon-192.png': 'image/png', 'icon-512.png': 'image/png' }[name];
+    if (!type) { s.writeHead(404).end(); return; }
+    s.writeHead(200, { 'Content-Type': type, 'Cache-Control': 'no-store' }).end(fs.readFileSync(name === 'index.html' ? file : path.join(path.dirname(file), name)));
   });
   await new Promise((r) => server.listen(0, '127.0.0.1', r));
   url = `http://127.0.0.1:${server.address().port}/`;
@@ -32,7 +35,7 @@ const origin = new URL(url).origin;
 
 // ---------------------------------------------------------------- browser (Chrome DevTools Protocol)
 const profile = fs.mkdtempSync(path.join(process.env.TEST_TMP || os.tmpdir(), 'owp-'));
-const proc = spawn(browser, ['--headless=new', '--disable-gpu', '--no-first-run', '--no-default-browser-check', '--user-data-dir=' + profile, '--remote-debugging-port=0', 'about:blank'], { stdio: 'ignore' });
+const proc = spawn(browser, ['--headless=new', '--disable-gpu', '--no-first-run', '--no-default-browser-check', '--disable-extensions', '--disable-background-timer-throttling', '--disable-renderer-backgrounding', '--disable-backgrounding-occluded-windows', '--disable-features=IntensiveWakeUpThrottling', '--user-data-dir=' + profile, '--remote-debugging-port=0', 'about:blank'], { stdio: 'ignore' });
 let port = null;
 for (let k = 0; k < 100 && !port; k++) { try { port = fs.readFileSync(path.join(profile, 'DevToolsActivePort'), 'utf8').split('\n')[0]; } catch { await sleep(100); } }
 const requests = [], errors = [];
@@ -41,10 +44,10 @@ async function tab() {
   const ws = new WebSocket(t.webSocketDebuggerUrl), wait = new Map(); let id = 0;
   const T = { dialogs: [], accept: true };
   await new Promise((r) => { ws.onopen = r; });
-  T.call = (method, params = {}) => new Promise((ok, no) => { wait.set(++id, { ok, no, method }); ws.send(JSON.stringify({ id, method, params })); });
+  T.call = (method, params = {}) => new Promise((ok, no) => { const n = ++id; wait.set(n, { ok, no, method }); ws.send(JSON.stringify({ id: n, method, params })); setTimeout(() => wait.delete(n) && no(new Error('no answer in 30 s: ' + method + ' ' + String(params.expression || '').slice(0, 60))), 30000).unref(); });
   ws.onmessage = (m) => {
     const d = JSON.parse(m.data);
-    if (d.id) { const w = wait.get(d.id); wait.delete(d.id); d.error ? w.no(new Error(w.method + ': ' + d.error.message)) : w.ok(d.result); return; }
+    if (d.id) { const w = wait.get(d.id); wait.delete(d.id); if (!w) return; d.error ? w.no(new Error(w.method + ': ' + d.error.message)) : w.ok(d.result); return; }
     if (d.method === 'Page.javascriptDialogOpening') { T.dialogs.push(d.params.type + ':' + d.params.message); T.call('Page.handleJavaScriptDialog', { accept: T.accept }).catch(() => {}); }
     if (d.method === 'Network.requestWillBeSent') requests.push(d.params.request.url);
     if (d.method === 'Runtime.exceptionThrown') errors.push(d.params.exceptionDetails.exception?.description || d.params.exceptionDetails.text);
@@ -81,6 +84,7 @@ const won = (n) => (Math.floor(n + 0.5) > 0 ? comma(n) + '원' : '유효 범위 
 const pct = (n) => n.toFixed(2) + '%';
 const days = (y, m) => [31, (y % 4 === 0 && y % 100 !== 0) || y % 400 === 0 ? 29 : 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31][m - 1];
 const ymd = (y, m, d) => `${y}-${String(m).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+function minusDays(s, n) { let [y, m, d] = s.split('-').map(Number); d -= n; while (d < 1) { if (--m < 1) { m = 12; y--; } d += days(y, m); } return ymd(y, m, d); }
 function plusDays(s, n) { let [y, m, d] = s.split('-').map(Number); d += n; while (d > days(y, m)) { d -= days(y, m); if (++m > 12) { m = 1; y++; } } return ymd(y, m, d); }
 function weekday(s) { let [y, m, d] = s.split('-').map(Number); if (m < 3) { m += 12; y--; } return (d + Math.floor(13 * (m + 1) / 5) + y + Math.floor(y / 4) - Math.floor(y / 100) + Math.floor(y / 400)) % 7; }   // Zeller: 0 = Saturday, 1 = Sunday
 function plusBusiness(s, n) { while (n > 0) { s = plusDays(s, 1); if (weekday(s) > 1) n--; } return s; }
@@ -127,18 +131,21 @@ let bad = 0, good = 0;
 const problems = [];
 function ok(cond, name, detail = '') { if (cond) good++; else { bad++; problems.push(name + (detail ? ' -> ' + detail : '')); } }
 const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+const only = arg('only');
 async function group(name, f) {
+  if (only && !only.split(',').some((x) => name.includes(x))) return;
+  const t0 = Date.now();
   const b0 = bad, g0 = good;
   try { await f(); } catch (e) { bad++; problems.push(name + ': ' + String(e.message).split('\n')[0]); }
-  console.log(`${bad === b0 ? 'PASS' : 'FAIL'}  ${name}  (${good - g0} ok${bad > b0 ? ', ' + (bad - b0) + ' failed' : ''})`);
+  console.log(`${bad === b0 ? 'PASS' : 'FAIL'}  ${name}  (${good - g0} ok${bad > b0 ? ', ' + (bad - b0) + ' failed' : ''}, ${Math.round((Date.now() - t0) / 1000)} s)`);
 }
 let T = await tab();
 await T.open();
 const fresh = async () => { await T.js('localStorage.clear()'); await T.reload(); };
 
 await group('title, 12 calculators, 12 guides', async () => {
-  ok(await T.js('document.title') === 'ONE WAVE PRO V2.1', 'title');
-  ok(await T.js("document.querySelector('h1').textContent") === 'ONE WAVE PRO V2.1', 'h1');
+  ok(await T.js('document.title') === 'ONE WAVE PRO V2.2', 'title');
+  ok(await T.js("document.querySelector('h1').textContent") === 'ONE WAVE PRO V2.2', 'h1');
   ok(same((await T.js("[...document.querySelectorAll('#root section')].map((s) => s.id)")).sort(), [...ids].sort()), 'calculators');
   for (const i of ids) {
     const g = await T.js(`[...document.querySelectorAll('#${i} details.help p')].map((p) => p.textContent.trim())`);
@@ -330,6 +337,334 @@ await group('screens, pictures, theme', async () => {
   await T.shot('phone390-light', '#abc');
 });
 
+// ---------------------------------------------------------------- new in V2.2
+const legacy = good + bad;
+const ALLR = [23.6, 38.2, 50, 61.8, 78.6, 100, 127.2, 138.2, 161.8, 200, 261.8, 423.6];
+const SHUT = new Set(`2021-02-11 2021-02-12 2021-03-01 2021-05-05 2021-05-19 2021-08-16 2021-09-20 2021-09-21 2021-09-22 2021-10-04 2021-10-11 2021-12-31
+2022-01-31 2022-02-01 2022-02-02 2022-03-01 2022-03-09 2022-05-05 2022-06-01 2022-06-06 2022-08-15 2022-09-09 2022-09-12 2022-10-03 2022-10-10 2022-12-30
+2023-01-23 2023-01-24 2023-03-01 2023-05-01 2023-05-05 2023-05-29 2023-06-06 2023-08-15 2023-09-28 2023-09-29 2023-10-02 2023-10-03 2023-10-09 2023-12-25 2023-12-29
+2024-01-01 2024-02-09 2024-02-12 2024-03-01 2024-04-10 2024-05-01 2024-05-06 2024-05-15 2024-06-06 2024-08-15 2024-09-16 2024-09-17 2024-09-18 2024-10-01 2024-10-03 2024-10-09 2024-12-25 2024-12-31
+2025-01-01 2025-01-27 2025-01-28 2025-01-29 2025-01-30 2025-03-03 2025-05-01 2025-05-05 2025-05-06 2025-06-03 2025-06-06 2025-08-15 2025-10-03 2025-10-06 2025-10-07 2025-10-08 2025-10-09 2025-12-25 2025-12-31
+2026-01-01 2026-02-16 2026-02-17 2026-02-18 2026-03-02 2026-05-01 2026-05-05 2026-05-25 2026-06-03 2026-07-17 2026-08-17 2026-09-24 2026-09-25 2026-10-05 2026-10-09`.split(/\s+/));
+const MAYBE = new Set(`2026-12-25 2026-12-31 2027-01-01 2027-02-08 2027-02-09 2027-03-01 2027-05-03 2027-05-05 2027-05-13 2027-07-19 2027-08-16 2027-09-14 2027-09-15 2027-09-16
+2027-10-04 2027-10-11 2027-12-27 2027-12-31`.split(/\s+/));
+const trading = (s) => weekday(s) > 1 && !SHUT.has(s) && !MAYBE.has(s);
+const plusTrading = (s, n) => { while (n > 0) { s = plusDays(s, 1); if (trading(s)) n--; } return s; };
+const betweenDays = (a, b) => { let n = 0; while (a < b) { a = plusDays(a, 1); n++; } return n; };
+const betweenTrading = (a, b) => { let n = 0; while (a < b) { a = plusDays(a, 1); if (trading(a)) n++; } return n; };
+const tagOf = (s) => (weekday(s) < 2 ? ' (주말)' : SHUT.has(s) ? ' (휴장)' : MAYBE.has(s) ? ' (휴장 예정·미확인)' : '');
+const sign = (x) => { const r = Number(x.toFixed(2)); return (r > 0 ? '+' : '') + (r === 0 ? '0.00' : r.toFixed(2)) + '%'; };
+const dd = (a, b) => (a === b ? 'D-day' : a > b ? 'D-' + betweenDays(b, a) : 'D+' + betweenDays(a, b));
+const seoul = () => new Date(Date.now() + 9 * 3600e3).toISOString().slice(0, 10);
+const tables = (id) => T.js(`[...document.querySelectorAll('#${id} table')].map((t) => [...t.tBodies[0].rows].map((r) => [...r.cells].map((c) => c.textContent.trim())))`);
+const textOf = (sel) => T.js(`document.querySelector(${JSON.stringify(sel)}).textContent`);
+const base22 = { mode: 'abc', basis: 'cal', a: 100000, b: 60000, c: 80000, da: '2026-03-03', db: '2026-06-30', dc: '2026-08-31', now: 50000, today: '2026-12-01', tolp: 2, told: 5 };
+const setUI = (o) => T.js(`(() => { for (const [k, x] of Object.entries(${JSON.stringify(o)})) { const e = document.getElementById(k); e.value = x; e.dispatchEvent(new Event('input')); } })()`);
+
+await group('V2.2 integrated price and time symmetry', async () => {
+  await fresh();
+  ok(await T.value('sym_today') === seoul(), 'today (Korea) is filled in', await T.value('sym_today'));
+  await T.set('sym', base22);
+  let [info, rows, zones] = await tables('sym_out');
+  ok(info[0][1] === '75.00%' && info[1][1] === pct(92 / 119 * 100), 'progress of price and time', JSON.stringify(info));
+  ok(info[3][1] === `달력일 92일 · 거래일 ${betweenTrading('2026-08-31', '2026-12-01')}일`, 'elapsed days', info[3][1]);
+  ok(info[4][1] === '40,000원 (-20.00%)' && info[5][1].startsWith('2026-12-28') && info[5][1].endsWith('D-27'), 'the guide example', JSON.stringify(info.slice(4)));
+  ok(same(rows.map((r) => r[0]), ALLR.map((x) => x + '%')), 'all 12 ratios', rows.map((r) => r[0]).join());
+  for (let k = 0; k < 120; k++) {
+    const up = rnd(0, 1) === 1, trd = rnd(0, 1) === 1, lo = rnd(1000, 300000), hi = lo + rnd(500, 200000), c = rnd(lo + 1, up ? hi - 1 : hi + 50000);
+    const da = date(), db = plusDays(da, rnd(5, 500)), dc = plusDays(db, rnd(0, 300)), today = plusDays(dc, rnd(0, 700)), now = rnd(500, 500000);
+    const v = { mode: up ? 'up' : 'abc', basis: trd ? 'trd' : 'cal', a: up ? lo : hi, b: up ? hi : lo, c, da, db, dc, now, today, tolp: rnd(0, 10), told: rnd(0, 20) };
+    const base = trd ? betweenTrading(da, db) : betweenDays(da, db);
+    await T.set('sym', v);
+    if (base < 1) { ok((await T.out('sym')).rows.length === 0, 'no trading day in the wave is refused'); continue; }
+    const elapsed = trd ? betweenTrading(dc, today) : betweenDays(dc, today), moved = up ? now - c : c - now;
+    const want = ALLR.map((x) => { const r = x / 100, p = up ? c + (hi - lo) * r : c - (hi - lo) * r, n = Math.round(base * r), d = trd ? plusTrading(dc, n) : plusDays(dc, n), fine = Math.floor(p + 0.5) > 0;
+      return { p, d, fine, near: fine && Math.abs(now / p - 1) * 100 <= v.tolp + 1e-9, nearT: (d < today ? betweenDays(d, today) : betweenDays(today, d)) <= v.told,
+        row: [x + '%', won(p), fine ? sign((p - now) / now * 100) + ((up ? now >= p : now <= p) ? ' (도달)' : '') : '—', d + tagOf(d) + ' ' + dd(d, today)] }; });
+    [info, rows, zones] = await tables('sym_out');
+    ok(same(rows, want.map((w) => w.row)), 'sym ' + JSON.stringify(v), JSON.stringify(rows?.find((r, n) => !same(r, want[n].row))) + ' / ' + JSON.stringify(want.find((w, n) => !same(rows?.[n], w.row))?.row));
+    ok(info[0][1] === (moved >= 0 ? pct(moved / (hi - lo) * 100) : (up ? '3파' : 'C파') + ' 진행 전') && info[1][1] === pct(elapsed / base * 100), 'sym progress ' + JSON.stringify(v), JSON.stringify(info.slice(0, 2)));
+    const zw = want.map((w, n) => [ALLR[n] + '%' + (w.near && w.nearT ? ' 현재' : ''), `${won(w.p * (1 - v.tolp / 100))} ~ ${won(w.p * (1 + v.tolp / 100))}`, `${minusDays(w.d, v.told)} ~ ${plusDays(w.d, v.told)}`]).filter((_, n) => want[n].fine);
+    ok(same(zones || [], zw), 'sym zones ' + JSON.stringify(v), JSON.stringify((zones || []).find((z, n) => !same(z, zw[n]))) + ' / ' + JSON.stringify(zw.find((z, n) => !same(z, zones?.[n]))));
+    const P = want.some((w) => w.near), D = want.some((w) => w.nearT), same1 = want.some((w) => w.near && w.nearT), state = await textOf('#sym_state');
+    ok(state.includes(same1 ? '중첩됨' : P && D ? '서로 다른 비율' : P ? '가격대칭 구간' : D ? '기간대칭 구간' : '없음'), 'sym state ' + JSON.stringify(v), state);
+  }
+  const refused = [{ a: 60000 }, { c: 60000 }, { b: 0 }, { a: '' }, { db: '2026-03-03' }, { db: '2026-03-02' }, { dc: '2026-06-29' }, { da: '' }, { dc: '202612-01-01' }, { today: '' }, { tolp: 21 }, { tolp: -1 }, { told: 1.5 }, { told: 61 }, { mode: 'up' },
+    { basis: 'trd', da: '2026-09-23', db: '2026-09-27', dc: '2026-10-01' }];
+  for (const x of refused) { await T.set('sym', { ...base22, ...x }); ok(!(await T.out('sym')).rows.length && await T.js("document.getElementById('sym_chart').hidden"), 'refused: ' + JSON.stringify(x)); }
+  await T.set('sym', { ...base22, now: '' });
+  ok((await tables('sym_out'))[0][0][1] === '현재가 입력 필요' && (await tables('sym_out'))[1].every((r) => r[2] === '—'), 'the current price is optional');
+  await T.set('sym', { ...base22, today: '2026-08-30' });
+  ok((await tables('sym_out'))[0][1][1] === '예측 파동 시작 전', 'before the forecast wave starts');
+  await T.set('sym', { ...base22, now: 100001 }); ok((await textOf('#sym_out')).includes('재검토'), 'a broken idea gets a warning');
+  await T.set('sym', { ...base22, now: 40400, today: '2026-12-25' });
+  ok((await textOf('#sym_state')).includes('중첩됨') && (await tables('sym_out'))[2].some((z) => z[0] === '100% 현재'), 'price and time inside the same 100% zone');
+  await fresh();
+  await T.js("document.getElementById('sym_mode').value = 'up'; document.getElementById('sym_mode').dispatchEvent(new Event('input')); document.getElementById('sym_mode').dispatchEvent(new Event('change'))");
+  ok(await T.value('sym_a') === '50000' && (await tables('sym_out')).length === 3 && (await textOf('#sym_la')).includes('1파 시작 저점'), 'choosing wave 3 gives a valid example');
+  await T.set('sym', { a: 50001 });
+  await T.js("document.getElementById('sym_mode').value = 'abc'; document.getElementById('sym_mode').dispatchEvent(new Event('input')); document.getElementById('sym_mode').dispatchEvent(new Event('change'))");
+  ok(await T.value('sym_a') === '50001', 'own values are never replaced by an example');
+  await setUI({ sym_today: '2020-01-01' }); await T.js("document.getElementById('sym_reset').click()");
+  ok(await T.value('sym_today') === seoul(), 'back to today');
+  await setUI({ sym_today: '2020-01-01' }); await T.reload(); ok(await T.value('sym_today') === seoul(), 'the date is today again after a reload');
+});
+
+await group('V2.2 ratios, own ratios, price pictures', async () => {
+  await fresh();
+  const f = { abc: (v, r) => [v.c - (v.a - v.b) * r], up: (v, r) => [v.c + (v.b - v.a) * r], five: (v, r) => [v.c + (v.b - v.a) * r], down: (v, r) => [v.c - (v.a - v.b) * r],
+    fib: (v, r) => [v.b - (v.b - v.a) * r, v.a + (v.b - v.a) * r], log: (v, r) => [Math.exp(Math.log(v.c) + r * Math.log(v.b / v.a)), Math.exp(Math.log(v.b) - r * Math.log(v.b / v.a))] };
+  await setUI({ set_custom: '88.6, 113%  300,100' });
+  const list = [...new Set([...ALLR, 88.6, 113, 300])].sort((x, y) => x - y);
+  for (const i of Object.keys(f)) for (let k = 0; k < 12; k++) {
+    const v = random[i](); await T.set(i, v);
+    ok(same((await tables(i + '_ext'))[0], list.map((x) => [x + '%', ...f[i](v, x / 100).map(won)])), `${i} all ratios ${JSON.stringify(v)}`);
+  }
+  for (let k = 0; k < 12; k++) {
+    const v = random.time(); await T.set('time', v); const n = betweenDays(v.a, v.b);
+    ok(same((await tables('time_ext'))[0], list.map((x) => { const m = Math.round(n * x / 100), d = plusDays(v.c, m); return [x + '%', m + '일', d + tagOf(d)]; })), 'time all ratios ' + JSON.stringify(v));
+    const p = random.period(); await T.set('period', p);
+    const want = list.map((x) => { const m = Math.round(p.a * x / 100), d = p.unit === 1 ? plusTrading(p.c, m) : p.unit === 2 ? plusDays(p.c, 7 * m) : plusMonths(p.c, m); return [x + '%', comma(m), d + tagOf(d)]; });
+    ok(same((await tables('period_ext'))[0], want), 'period all ratios ' + JSON.stringify(p));
+  }
+  ok((await tables('sym_out'))[1].length === list.length, 'own ratios are in the integrated calculator');
+  await T.reload();
+  ok(await T.value('set_custom') === '88.6, 113%  300,100' && (await tables('abc_ext'))[0].length === list.length, 'own ratios survive a reload');
+  await setUI({ set_custom: '0, -5, abc, 1001, 70.75, 1e2, <img src=x onerror=window.__y=1>' });
+  ok((await textOf('#set_out')).includes('70.75%') && (await textOf('#set_out')).includes('제외한 값') && !(await T.js('!!window.__y')) && (await tables('abc_ext'))[0].length === 13, 'wrong ratios are left out and named');
+  await setUI({ set_custom: Array.from({ length: 12 }, (_, k) => 301 + k).join() });
+  ok((await tables('abc_ext'))[0].length === 22, 'at most 10 own ratios');
+  ok((await T.calc('abc', { a: 100000, b: 60000, c: 80000 })).rows.length === 7, 'the V2.1 table keeps its 7 rows');
+  await T.js("document.querySelectorAll('details').forEach((d) => { d.open = true; }); true"); await sleep(250);
+  for (const i of ['sym_chart', ...Object.keys(f).map((x) => x + '_ladder')]) ok(await T.js(`(() => { const c = document.getElementById('${i}'); if (c.hidden || !c.clientWidth) return false; const d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data, s = new Set(); for (let k = 0; k < d.length; k += 4) s.add(d[k] * 65536 + d[k + 1] * 256 + d[k + 2]); return s.size > 20; })()`), i + ' is drawn');
+  await T.set('abc', { a: 1 }); ok(await T.js("document.getElementById('abc_ladder').hidden") && (await textOf('#abc_ext')) === ERR, 'no picture or extra table for a wrong input');
+  for (const raw of ['null', '[]', '{broken', '{"custom":5,"buy":null,"tax":{}}']) { await T.js(`localStorage.setItem('waveSettings2', ${JSON.stringify(raw)})`); const e0 = errors.length; await T.reload(); ok(errors.length === e0 && (await tables('sym_out')).length === 3, 'damaged settings: ' + raw); }
+});
+
+await group('V2.2 trading days and closures', async () => {
+  await fresh();
+  const bads = await T.js(`(() => { const a = ${JSON.stringify([...SHUT])}, b = ${JSON.stringify([...MAYBE])}; return [a.filter((d) => why(day(d)) !== '휴장'), b.filter((d) => why(day(d)) !== '휴장 예정·미확인'), closedT.size - a.length, planT.size - b.length]; })()`);
+  ok(same(bads, [[], [], 0, 0]), 'both lists are exactly as checked', JSON.stringify(bads));
+  for (let k = 0; k < 80; k++) {
+    const a = plusDays('2021-01-04', rnd(0, 2500)), b = plusDays(a, rnd(0, 500)), n = rnd(1, 400);
+    await T.set('trade', { a, b, n });
+    const t = Object.fromEntries((await tables('trade_out'))[0]), end = plusTrading(a, n);
+    ok(t[`시작일 다음 날부터 ${n}거래일째`] === end + tagOf(end) && t['달력일 차이'] === comma(betweenDays(a, b)) + '일' && t['거래일 수 (시작일 제외·종료일 포함)'] === comma(betweenTrading(a, b)) + '일', `trade ${a} ${b} ${n}`, JSON.stringify(t));
+    const last = end > b ? end : b, text = await textOf('#trade_out');
+    ok(text.includes('미확인 예정일이며') === (last > '2026-11-30') && text.includes('자료가 없어') === (last > '2027-12-31'), `trade notes ${a} ${last}`, text.slice(-160));
+  }
+  await T.set('trade', { a: '2026-09-01', n: 20, b: '2026-10-30' }); ok((await tables('trade_out'))[0][0][1] === '2026-10-01', 'the guide example');
+  await T.set('trade', { a: '2020-12-01', n: 5, b: '2020-12-31' }); ok((await textOf('#trade_out')).includes('자료가 없어'), 'before 2021: no data is stated');
+  await T.set('trade', { a: '2028-01-03', n: 5, b: '2028-02-01' }); ok((await textOf('#trade_out')).includes('자료가 없어') && !(await textOf('#trade_out')).includes('미확인 예정일이며'), 'from 2028: no data is stated');
+  for (const v of [{ a: '', n: 5, b: '' }, { a: '2026-09-01', n: 0, b: '2026-08-01' }, { a: '2026-09-01', n: 1.5, b: '' }, { a: '2026-09-01', n: 10001, b: '9999-12-31' }]) { await T.set('trade', v); ok(/입력|뒤여야|너무 김/.test(await textOf('#trade_out')), 'trade refused ' + JSON.stringify(v), await textOf('#trade_out')); }
+  ok((await textOf('#trade_list')).includes('미확인 예정일') && (await textOf('#trade_list')).includes('2027-05-13'), 'unconfirmed closures are listed apart');
+});
+
+await group('V2.2 fees and taxes', async () => {
+  await fresh();
+  ok(await T.value('set_buy') === '0' && await T.value('set_tax') === '0' && (await tables('risk_cost')).length === 0, 'no assumed fee or tax rates');
+  for (let k = 0; k < 40; k++) {
+    const fb = rnd(0, 50) / 100, fs1 = rnd(0, 50) / 100, tx = rnd(1, 30) / 100, B = 1 + fb / 100, S = 1 - (fs1 + tx) / 100;
+    await setUI({ set_buy: fb, set_sell: fs1, set_tax: tx });
+    let v = random.risk(); const before = (await T.calc('risk', v)).rows;
+    ok(same(before, expected.risk(v)), 'the base result stays without costs');
+    const perLoss = v.a * B - v.b * S, perGain = v.c * S - v.a * B, q = Math.floor(Math.min(v.cash / (v.a * B), v.loss / perLoss) + 1e-9);
+    ok(same((await tables('risk_cost'))[0], [['최대 매수 수량', comma(q) + '주'], ['필요 금액', comma(q * v.a * B) + '원'], ['손절 시 순손실', comma(q * perLoss) + '원'], ['목표가 도달 시 순손익', comma(q * perGain) + '원'],
+      ['손익비', perGain > 0 ? '1 : ' + (perGain / perLoss).toFixed(2) : '비용을 빼면 이익 없음'], ['손익분기 매도가', won(v.a * B / S)]]), `risk costs ${fb} ${fs1} ${tx} ${JSON.stringify(v)}`, JSON.stringify((await tables('risk_cost'))[0]));
+    v = random.sell(); await T.set('sell', v); let n = v.q1 + v.q2 + v.q3; const got = v.p1 * v.q1 + v.p2 * v.q2 + v.p3 * v.q3, paid = v.a * n * B;
+    ok(same((await tables('sell_cost'))[0], [['매수 수수료', comma(v.a * n * fb / 100) + '원'], ['매도 수수료·세금', comma(got * (fs1 + tx) / 100) + '원'], ['순손익', comma(got * S - paid) + '원'], ['순수익률', sign((got * S - paid) / paid * 100)]]), 'sell costs ' + JSON.stringify(v), JSON.stringify((await tables('sell_cost'))[0]));
+    v = random.avg(); await T.set('avg', v); n = v.q1 + v.q2 + v.q3; const all = (v.p1 * v.q1 + v.p2 * v.q2 + v.p3 * v.q3) * B;
+    ok(same((await tables('avg_cost'))[0], [['수수료 포함 매수금', won(all)], ['수수료 포함 평균단가', won(all / n)], ['손익분기 매도가', won(all / n / S)]]), 'avg costs ' + JSON.stringify(v));
+  }
+  for (const x of [{ set_buy: -1 }, { set_sell: 31 }, { set_tax: '' }]) { await setUI({ set_buy: 0.1, set_sell: 0.1, set_tax: 0.1, ...x }); ok((await tables('risk_cost')).length === 0 && (await textOf('#risk_cost')).includes('0~30%'), 'refused rate ' + JSON.stringify(x)); }
+  await setUI({ set_buy: 0.1, set_sell: 0.2, set_tax: 0.3 }); await T.reload();
+  ok(await T.value('set_tax') === '0.3' && (await tables('avg_cost')).length === 1, 'rates survive a reload');
+});
+
+await group('V2.2 records: V2.1 data, new inputs, calendar', async () => {
+  await fresh();
+  const old = { abc_a: '123456', abc_b: '60000', abc_c: '80000', abc_now: '40000', time_a: '2025-01-02', time_b: '2025-03-03', time_c: '2026-11-02', fib_a: '777' };
+  await T.js(`localStorage.setItem('waveRecords2', ${JSON.stringify(JSON.stringify({ 옛종목: old }))}); localStorage.setItem('wavePro2', JSON.stringify({ up_a: '51111' }))`);
+  await T.reload();
+  ok(await T.value('up_a') === '51111' && await T.value('sym_a') === '100000', 'V2.1 inputs are kept and the new inputs get examples');
+  ok(same(JSON.parse(await T.js("localStorage.getItem('waveRecords2')")), { 옛종목: old }), 'opening V2.2 does not change V2.1 records');
+  await T.set('sym', { ...base22, mode: 'up', a: 5, b: 9, c: 7, da: '2024-01-02' });
+  await T.js("document.getElementById('records').value = '옛종목'; document.getElementById('load').click()");
+  ok(await T.value('abc_a') === '123456' && await T.value('time_c') === '2026-11-02' && await T.value('sym_mode') === 'abc' && await T.value('sym_da') === '2026-03-03' && await T.value('sym_today') === seoul(), 'a V2.1 record loads without values of another stock');
+  const go = async (m) => { for (let k = 0; k < 400; k++) { const t = await textOf('#cal_title'), [y, mm] = t.match(/\d+/g).map(Number), d = (m[0] - y) * 12 + m[1] - mm; if (!d) return; await T.js(`document.getElementById('${d > 0 ? 'cal_next' : 'cal_prev'}').click()`); } };
+  const rowsOf = async () => (await tables('cal_out'))[1] || [];
+  await setUI({ stock: '' }); await T.js("document.getElementById('cal_stock').value = 's:옛종목'; document.getElementById('cal_stock').onchange()");
+  const n = betweenDays(old.time_a, old.time_b), dates = [61.8, 100, 161.8].map((x) => [x, plusDays(old.time_c, Math.round(n * x / 100))]);
+  for (const [x, d] of dates) { await go(d.split('-').map(Number)); const r = (await rowsOf()).find((q) => q[2] === `기간대칭 ${x}%`); ok(r && r[0] === d + tagOf(d) && r[1] === '옛종목' && r[3] === dd(d, seoul()), `calendar ${x}% on ${d}`, JSON.stringify(r)); }
+  ok(!(await T.js("events('x', records['옛종목'], ratios()).some((e) => !e.what.startsWith('기간대칭'))")), 'example dates never enter the calendar');
+  await T.set('sym', { ...base22, basis: 'trd', dc: '2026-09-01', told: 7, view: 'all' });
+  await T.set('trade', { n: 33 });
+  await T.js("document.getElementById('stock').value = '새<b>종목'; document.getElementById('save').click()");
+  await T.set('sym', { ...base22, told: 1 }); await T.set('trade', { n: 44 });
+  await T.js("document.getElementById('records').value = '옛종목'; document.getElementById('load').click(); document.getElementById('records').value = '새<b>종목'; document.getElementById('load').click()");
+  ok(await T.value('sym_basis') === 'trd' && await T.value('sym_told') === '7' && await T.value('sym_view') === 'all' && await T.value('trade_n') === '33', 'the new inputs are part of a stock record');
+  ok(!Object.keys(JSON.parse(await T.js("localStorage.getItem('waveRecords2')"))['새<b>종목']).some((k) => k === 'sym_today' || k.startsWith('set_')), 'the date of the day and the settings are not in a record');
+  await T.js("document.getElementById('cal_stock').value = '*'; document.getElementById('cal_stock').onchange()");
+  const base = betweenTrading(base22.da, base22.db), hit = plusTrading('2026-09-01', base); await go(hit.split('-').map(Number));
+  const here = await rowsOf();
+  ok(here.some((r) => r[0].startsWith(hit) && r[1] === '새<b>종목' && r[2] === '통합 100%') && here.some((r) => r[1].includes('(현재 입력)')), 'several stocks and the current input together', JSON.stringify(here));
+  ok(await T.js(`document.querySelectorAll('#cal_out b').length > 0 && !document.querySelector('#cal_out .tight td b')`), 'a stock name is shown as plain text');
+  const cells = await T.js("[...document.querySelectorAll('table.cal td.has')].reduce((s, c) => s + Number(c.querySelector('b').textContent), 0)");
+  ok(cells === here.length, 'the numbers in the month equal the list', `${cells} / ${here.length}`);
+  for (const m of [[2026, 11], [2028, 2], [2027, 2]]) {
+    await go(m); const len = days(m[0], m[1]), got = await T.js("[...document.querySelectorAll('table.cal tbody tr')].flatMap((r) => [...r.cells].map((c, k) => [k, parseInt(c.firstChild?.textContent) || 0, c.classList.contains('off'), c.classList.contains('plan')])).filter((c) => c[1])");
+    ok(same(got, Array.from({ length: len }, (_, k) => { const s = ymd(m[0], m[1], k + 1); return [(weekday(s) + 6) % 7, k + 1, !trading(s), MAYBE.has(s)]; })), 'month grid ' + m.join('-'), JSON.stringify(got.slice(0, 3)));
+  }
+  await T.js("document.getElementById('cal_today').click()"); ok((await textOf('#cal_title')) === `${seoul().slice(0, 4)}년 ${Number(seoul().slice(5, 7))}월`, 'back to this month');
+  await setUI({ period_a: 10, period_unit: 1, period_c: '2026-09-18' });
+  ok((await T.js("events('x', saved, [1]).filter((e) => e.what.startsWith('봉 수')).map((e) => iso(e.t))"))[0] === plusTrading('2026-09-18', 10), 'daily bars in the calendar use trading days');
+  await T.js("[...document.querySelectorAll('button')].find((b) => b.textContent === '전체 초기화').click()"); await sleep(800); await T.ready();
+  ok(await T.value('sym_basis') === 'cal' && await T.js("document.getElementById('records').options.length") === 2, 'reset puts the new inputs back and keeps the records');
+});
+
+await group('V2.2 JSON backup and restore', async () => {
+  await fresh();
+  const hook = () => T.js(`window.__files = []; if (!window.__make) { window.__make = URL.createObjectURL; URL.createObjectURL = (b) => { window.__files.push(b); return window.__make.call(URL, b); }; HTMLAnchorElement.prototype.click = function () { window.__name = this.download; }; } true`);
+  const restore = async (text, accept = true, name = 'b.json') => { T.accept = accept; T.dialogs.length = 0;
+    await T.js(`(async () => { document.getElementById('backup_out').textContent = ''; const d = new DataTransfer(); d.items.add(new File([${JSON.stringify(text)}], '${name}')); const f = document.getElementById('backup_file'); f.files = d.files; f.dispatchEvent(new Event('change')); for (let k = 0; k < 50 && !document.getElementById('backup_out').textContent; k++) await new Promise((r) => setTimeout(r, 40)); })()`);
+    T.accept = true; return textOf('#backup_out'); };
+  const kept = async () => JSON.parse(await T.js("localStorage.getItem('waveRecords2')") || '{}');
+  const save = (n) => T.js(`document.getElementById('stock').value = ${JSON.stringify(n)}; document.getElementById('save').click()`);
+  await hook(); await T.js("document.getElementById('backup_save').click()");
+  ok((await textOf('#backup_out')).includes('없음') && !(await T.js('window.__files.length')), 'nothing to back up');
+  for (const n of ['삼성전자', '000660', '__proto__', 'constructor']) { await T.set('abc', { now: rnd(1, 9999) }); await T.set('sym', { told: rnd(0, 60) }); await save(n); }
+  const all = await T.js("localStorage.getItem('waveRecords2')");
+  await T.js("document.getElementById('backup_save').click()");
+  const file = await T.js('window.__files[0].text()'), doc = JSON.parse(file);
+  ok(doc.app === 'ONE WAVE PRO' && doc.format === 1 && JSON.stringify(doc.records) === all && Object.keys(doc.records).length === 4, 'the file holds every record exactly');
+  ok(await T.js('window.__name') === `one-wave-pro-backup-${seoul()}.json` && same(Object.keys(doc).sort(), ['app', 'exportedAt', 'format', 'records', 'version']), 'file name and contents: nothing else in it');
+  await fresh(); let m = await restore(file);
+  ok(m.includes('추가 4개') && !T.dialogs.length && same(Object.entries(await kept()).sort(), Object.entries(JSON.parse(all)).sort()), 'restored into an empty browser without a question', m);
+  ok((await restore(file)).includes('기존 유지 4개') && !T.dialogs.length, 'the same file again changes nothing and asks nothing');
+  await T.js("document.getElementById('records').value = '삼성전자'; document.getElementById('load').click()"); await T.set('abc', { now: 12345 }); await save('삼성전자');
+  const changed = JSON.stringify(await kept()), plus = JSON.stringify({ ...doc, records: JSON.parse(JSON.stringify({ ...Object.fromEntries(Object.entries(doc.records).filter(([k]) => k !== '__proto__')), 새종목: { abc_a: '5' } })) });
+  m = await restore(plus, false);
+  ok(T.dialogs.length === 1 && T.dialogs[0].includes('중복 종목 1개: 삼성전자') && m.includes('추가 1개 · 덮어쓰기 0개') && (await kept())['삼성전자'].abc_now === '12345' && (await kept())['새종목'].abc_a === '5', 'refusing keeps the own record and adds new stocks', m + T.dialogs.join());
+  m = await restore(plus, true);
+  ok(T.dialogs.length === 1 && m.includes('덮어쓰기 1개') && (await kept())['삼성전자'].abc_now === doc.records['삼성전자'].abc_now, 'agreeing overwrites', m);
+  const now = JSON.stringify(await kept());
+  for (const [name, t] of [['not JSON', '{broken'], ['empty', ''], ['null', 'null'], ['a list', '[]'], ['another app', '{"app":"X","format":1,"records":{}}'], ['another format', JSON.stringify({ ...doc, format: 2 })], ['records is a list', '{"app":"ONE WAVE PRO","format":1,"records":[]}']])
+    ok((await restore(t)).includes('기존 기록은 그대로') && JSON.stringify(await kept()) === now, 'refused: ' + name);
+  m = await T.js(`(async () => { const d = new DataTransfer(); d.items.add(new File([new Uint8Array(5000001)], 'big.json')); const f = document.getElementById('backup_file'); f.files = d.files; f.dispatchEvent(new Event('change')); await new Promise((r) => setTimeout(r, 300)); return document.getElementById('backup_out').textContent; })()`);
+  ok(m.includes('너무 큼') && JSON.stringify(await kept()) === now, 'a file over 5 MB is refused', m);
+  m = await restore(JSON.stringify({ app: 'ONE WAVE PRO', format: 1, records: { ' ': { abc_a: '1' }, 긴값: { abc_a: 'x'.repeat(41) }, 목록: [], 널: null, 섞임: { abc_a: 7, 'bad key': '1', __proto__x: '2', abc_b: { x: 1 } }, ['가'.repeat(101)]: { abc_a: '1' } } }));
+  ok(m.includes('추가 1개') && m.includes('제외 5개') && same((await kept())['섞임'], { abc_a: '7' }), 'only clean values of clean records are taken', m);
+  ok(!(await T.js('({}).abc_a')), 'object prototypes are untouched');
+  const b4 = JSON.stringify(await kept());
+  await T.js("window.__set = Storage.prototype.setItem; Storage.prototype.setItem = function () { throw new Error('full'); }; true");
+  m = await restore(JSON.stringify({ app: 'ONE WAVE PRO', format: 1, records: { 못넣음: { abc_a: '1' } } }));
+  await T.js('Storage.prototype.setItem = window.__set; true');
+  ok(m.includes('복원하지 못함') && JSON.stringify(await kept()) === b4 && !(await T.js("[...document.getElementById('records').options].some((o) => o.value === '못넣음')")), 'a full browser store: nothing changes', m);
+});
+
+await group('V2.2 PNG images', async () => {
+  await fresh();
+  const make = async (id) => { T.dialogs.length = 0; return T.js(`(async () => { window.__files = []; window.__name = ''; if (!window.__make) { window.__make = URL.createObjectURL; URL.createObjectURL = (b) => { window.__files.push(b); return window.__make.call(URL, b); }; HTMLAnchorElement.prototype.click = function () { window.__name = this.download; }; }
+    document.querySelector('[data-png="${id}"]').click(); for (let k = 0; k < 60 && !window.__files.length; k++) await new Promise((r) => setTimeout(r, 40)); if (!window.__files[0]) return null;
+    const u = new Uint8Array(await window.__files[0].arrayBuffer()); let s = ''; for (const x of u) s += String.fromCharCode(x); const v = new DataView(u.buffer); return { name: window.__name, w: v.getUint32(16), h: v.getUint32(20), sig: s.slice(1, 4), data: btoa(s) }; })()`); };
+  await setUI({ stock: '테스트/종목:*?"<>|' , set_buy: 0.015, set_sell: 0.015, set_tax: 0.2 });
+  await T.set('sym', base22);
+  for (const i of ['sym', 'trade', ...ids]) {
+    const p = await make(i);
+    ok(p && p.sig === 'PNG' && p.w === 1080 && p.h > 600 && p.h < 8000 && p.data.length > 20000, i + ' image', p && `${p.w}x${p.h} ${p.data.length}`);
+    if (i === 'sym') ok(p.name === `ONE-WAVE-PRO_테스트_종목________sym_${seoul()}.png`, 'a safe file name', p.name);
+    if (p && shots && ['sym', 'risk', 'fib'].includes(i)) { fs.mkdirSync(shots, { recursive: true }); fs.writeFileSync(path.join(shots, `png-${i}.png`), Buffer.from(p.data, 'base64')); }
+  }
+  await T.set('abc', { a: 1 }); ok(await make('abc') === null && T.dialogs[0]?.includes('올바른 값'), 'no image of a wrong input');
+});
+
+await group('V2.2 pictures, guide, wording, screens', async () => {
+  await fresh();
+  ok(!(await T.js("document.getElementById('guide').open")), 'the long guide starts closed, the menu is near the top');
+  await T.js("document.querySelectorAll('details').forEach((d) => { d.open = true; }); true");
+  const wave = ['abc', 'up', 'five', 'fib', 'time', 'log', 'down', 'period', 'cluster'];
+  ok(same((await T.js("[...document.querySelectorAll('#root section')].filter((s) => s.querySelector('svg')).map((s) => s.id)")).sort(), [...wave].sort()) && await T.js("!!document.querySelector('#sym svg')"), 'a picture in every wave calculator');
+  for (const mode of ['abc', 'up']) { await setUI({ sym_mode: mode });
+    ok(await T.js(`[...document.querySelectorAll('svg')].every((s) => { const p = s.querySelector('path'), n = p.getTotalLength(), boxes = [...s.querySelectorAll('text')].map((t) => t.getBBox()); if (boxes.length !== 4 || boxes.some((b) => b.x < 0 || b.y < 0 || b.x + b.width > 320 || b.y + b.height > 145)) return false;
+      for (let a = 0; a < 4; a++) for (let b = a + 1; b < 4; b++) if (boxes[a].x < boxes[b].x + boxes[b].width && boxes[b].x < boxes[a].x + boxes[a].width && boxes[a].y < boxes[b].y + boxes[b].height && boxes[b].y < boxes[a].y + boxes[a].height) return false;
+      for (let k = 0; k <= n; k++) { const q = p.getPointAtLength(k); if (boxes.some((b) => q.x > b.x - 1 && q.x < b.x + b.width + 1 && q.y > b.y - 1 && q.y < b.y + b.height + 1)) return false; } return true; })`), `labels inside, apart from each other and off the line (${mode})`); }
+  for (const i of ['sym', 'cal', 'trade', 'set', 'backup']) {
+    const g = await T.js(`[...document.querySelectorAll('#${i} details.help p')].map((p) => p.textContent.trim())`);
+    ok(g.length === 4 && ['언제 사용?', '입력 방법', '계산 예시', '주의'].every((h, k) => g[k].startsWith(h) && g[k].length > h.length + 5), i + ' guide');
+    ok(await T.js(`document.querySelector('#nav a[href="#${i}"]').textContent === document.querySelector('#${i} h2').textContent`), i + ' menu link');
+  }
+  const all = await textOf('main');
+  for (const x of ['423.6%', 'JSON 백업', 'PNG', '오프라인', '홈 화면', '미확인', '휴장일', '세금율', '중첩 구간']) ok(all.includes(x), 'the guide mentions ' + x);
+  ok(!/매수 추천|매도 추천|강력 매수|승률|적중률|상승 확률|하락 확률|수익 보장|확정 신호입니다/.test(all) && /매수·매도 신호나 통계적 확률이 아님/.test(all), 'observation wording, no signal or probability');
+  await setUI({ set_custom: '88.6, 113, 300, 350, 400, 450, 500', set_buy: 0.015, set_sell: 0.015, set_tax: 0.2, stock: '아주 긴 종목 이름 테스트 주식회사 우선주' });
+  await T.set('sym', { ...base22, a: 2900000, b: 1500000, c: 2800000, now: 2100000, dc: '2026-09-01', view: 'all' });
+  await T.js("document.getElementById('cal_ratio').value = 'all'; document.getElementById('cal_ratio').onchange(); for (let k = 0; k < 3; k++) document.getElementById('cal_prev').click(); document.getElementById('cal_today').click(); true");
+  for (const [name, w, h, mobile] of [['v22-phone320', 320, 640, true], ['v22-phone360', 360, 780, true], ['v22-phone390', 390, 844, true], ['v22-wide', 844, 390, true], ['v22-tablet', 768, 1024, true], ['v22-pc', 1440, 900, false]]) {
+    await T.size(w, h, mobile); await sleep(350);
+    ok(await T.js('document.documentElement.scrollWidth <= innerWidth'), name + ': no sideways scrolling', await T.js("document.documentElement.scrollWidth + ' > ' + innerWidth"));
+    const wide = await T.js("[...document.querySelectorAll('section, table, td, input, select, button, canvas, svg, nav a, details')].filter((e) => { const r = e.getBoundingClientRect(); if (!r.width) return false; const p = (e.parentElement.closest('section, details') || document.body).getBoundingClientRect(); return r.right > p.right + 1 || r.left < p.left - 1; }).map((e) => e.tagName + ' ' + (e.id || e.closest('section')?.id || ''))");
+    ok(!wide.length, name + ': nothing sticks out', wide.slice(0, 5).join());
+    const cut = await T.js(`[...document.querySelectorAll('.tight.one td, .tight td:first-child, details.more td, #root [id$="_out"] td')].filter((td) => { const t = td.firstChild; if (!t || t.nodeType !== 3 || !td.offsetWidth || td.closest('#trade_list')) return false; const r = document.createRange(); r.selectNodeContents(t); return new Set([...r.getClientRects()].map((x) => Math.round(x.top))).size > 1 && !/~|\\//.test(t.data); }).map((td) => td.textContent)`);
+    ok(!cut.length, name + ': no number, price or date is cut into two lines', cut.slice(0, 5).join(' | '));
+    ok(await T.js("[...document.querySelectorAll('button:not([hidden]), input, select')].every((e) => !e.offsetWidth || e.offsetHeight >= 40)"), name + ': buttons and inputs are large enough to touch');
+    if (name === 'v22-phone390' || name === 'v22-pc') {
+      for (const [k, sel] of [['sym', '#sym'], ['sym-out', '#sym_out'], ['sym-chart', '#sym_chart'], ['cal', '#cal .month'], ['ladder', '#fib_ladder'], ['trade', '#trade'], ['set', '#set'], ['cost', '#risk_cost'], ['backup', '#backup'], ['down', '#down']]) await T.shot(`${name}-${k}`, sel);
+      await T.shot(name + '-top');
+    }
+  }
+  await T.size(390, 844, true); await T.js("document.getElementById('theme').click()"); await sleep(200);
+  await T.shot('v22-light-chart', '#sym_chart'); await T.shot('v22-light-cal', '#cal .month');
+  await T.call('Emulation.clearDeviceMetricsOverride');
+});
+
+await group('V2.2 home-screen app and offline use', async () => {
+  const mine = (await T.call('Target.getTargetInfo')).targetInfo.targetId;          // other test tabs would keep the old offline helper alive
+  for (const t of await (await fetch(`http://127.0.0.1:${port}/json/list`)).json()) if (t.type === 'page' && t.id !== mine) await fetch(`http://127.0.0.1:${port}/json/close/${t.id}`);
+  await T.open();
+  await T.js('navigator.serviceWorker.ready.then(() => true)');
+  for (let k = 0; k < 50 && !(await T.js('!!navigator.serviceWorker.controller')); k++) await sleep(100);
+  ok(await T.js('navigator.serviceWorker.controller.scriptURL === new URL("./sw.js", location.href.split("#")[0]).href && navigator.serviceWorker.controller.state !== "redundant"'), 'the offline helper controls the page');
+  const man = await T.call('Page.getAppManifest');
+  ok(!man.errors.length && JSON.parse(man.data).start_url === './' && JSON.parse(man.data).display === 'standalone', 'the manifest is valid', JSON.stringify(man.errors));
+  const inst = await T.call('Page.getInstallabilityErrors').catch(() => ({ installabilityErrors: [] }));
+  ok(!inst.installabilityErrors.length, 'the browser sees an installable app', JSON.stringify(inst.installabilityErrors));
+  for (const [f, n] of [['icon-192.png', 192], ['icon-512.png', 512]]) { const b = Buffer.from(await (await fetch(new URL(f, url))).arrayBuffer()); ok(b.toString('latin1', 1, 4) === 'PNG' && b.readUInt32BE(16) === n && b.readUInt32BE(20) === n, f); }
+  // an old cache of ours goes, another app's cache on the same address stays
+  await T.js("(async () => { for (const n of ['one-wave-pro-0.0.1', 'some-other-app']) await (await caches.open(n)).put('/x', new Response('x')); for (const r of await navigator.serviceWorker.getRegistrations()) await r.unregister(); })()");
+  await T.open('about:blank').catch(() => {}); await T.open(); await T.js('navigator.serviceWorker.ready.then(() => true)'); await sleep(800);
+  const names = await T.js('caches.keys()');
+  ok(names.includes('some-other-app') && !names.includes('one-wave-pro-0.0.1') && names.filter((n) => n.startsWith('one-wave-pro-')).length === 1, 'only our own old cache is removed', names.join());
+  await T.js("caches.delete('some-other-app')");
+  await T.js("document.getElementById('stock').value = '오프라인'; document.getElementById('save').click()");
+  // no network at all: for the page and for its offline helper
+  const list = await (await fetch(`http://127.0.0.1:${port}/json/list`)).json(), sws = [];
+  for (const t of list.filter((x) => x.type === 'service_worker')) { const w = new WebSocket(t.webSocketDebuggerUrl); await new Promise((r) => { w.onopen = r; }); sws.push(w);
+    for (const [id, method, params] of [[1, 'Network.enable', {}], [2, 'Network.emulateNetworkConditions', { offline: true, latency: 0, downloadThroughput: -1, uploadThroughput: -1 }]]) { const done = new Promise((r) => { w.onmessage = (m2) => JSON.parse(m2.data).id === id && r(); }); w.send(JSON.stringify({ id, method, params })); await done; } }
+  ok(sws.length > 0, 'the offline helper was found for the test');
+  await T.call('Network.emulateNetworkConditions', { offline: true, latency: 0, downloadThroughput: -1, uploadThroughput: -1 });
+  if (server) { server.closeAllConnections(); await new Promise((r) => server.close(r)); }
+  for (const u of [url, url + 'index.html', url + '?from=blog']) {
+    await T.call('Page.navigate', { url: 'about:blank' }); await sleep(200);
+    await T.open(u).catch(() => {});
+    ok(await T.js("document.title === 'ONE WAVE PRO V2.2' && document.querySelectorAll('section').length === 17").catch(() => false), 'opens without a network: ' + u.replace(url, './'));
+  }
+  ok((await T.calc('abc', { a: 100000, b: 60000, c: 80000, now: 40000 })).text.includes('100%40,000원') && (await tables('sym_out')).length === 3, 'it calculates offline');
+  ok(await T.js("[...document.getElementById('records').options].some((o) => o.value === '오프라인')"), 'the records are there offline');
+  await T.js("document.querySelector('#nav a[href=\"#cal\"]').click()"); ok((await textOf('#cal_title')).includes('년'), 'the calendar works offline');
+  await T.call('Network.emulateNetworkConditions', { offline: false, latency: 0, downloadThroughput: -1, uploadThroughput: -1 });
+  for (const w of sws) w.close();
+  for (let k = requests.length; k--;) if (requests[k] === url + '?from=blog') requests.splice(k, 1);      // a blog link opened by this test, not by the page
+});
+
+await group('V2.2 data cannot leave the page (browser rule)', async () => {
+  const e0 = requests.length;
+  const r = await T.js(`(async () => { const out = []; for (const f of [() => fetch('https://example.com/?x=1'), () => fetch(location.origin + '/x'), () => new Promise((a, b) => { const i = new Image(); i.onload = a; i.onerror = () => b(new Error('blocked')); i.src = 'https://example.com/p.png?x=1'; })]) { try { await f(); out.push('SENT'); } catch (e) { out.push('blocked'); } }
+    let x = 'blocked'; try { const q = new XMLHttpRequest(); q.open('POST', 'https://example.com/', false); q.send('1'); x = 'SENT'; } catch (e) {} out.push(x); return out; })()`);
+  ok(r.every((x) => x === 'blocked'), 'fetch, images and XHR are blocked by the page rule', r.join());
+  requests.length = e0;                                                     // these three were the test's own blocked attempts
+});
+const v22 = good + bad - legacy;
+
 await group('no data leaves the page', async () => {
   const other = [...new Set(requests.filter((u) => !u.startsWith(origin + '/') && !u.startsWith('data:') && u !== 'about:blank'))];
   ok(!other.length, 'requests go only to the page itself', other.join());
@@ -344,5 +679,5 @@ server?.close();
 await sleep(800);
 try { fs.rmSync(profile, { recursive: true, force: true, maxRetries: 5, retryDelay: 300 }); } catch { /* the browser may still be closing */ }
 if (problems.length) console.log('\nProblems:\n' + problems.slice(0, 45).map((p) => ' - ' + p).join('\n') + (problems.length > 45 ? `\n   ... and ${problems.length - 45} more` : ''));
-console.log(`\n${bad ? 'FAILED' : 'ALL PASSED'}: ${good} checks ok, ${bad} failed (${url.startsWith('http://127') ? path.basename(file) : url})`);
+console.log(`\n${bad ? 'FAILED' : 'ALL PASSED'}: ${good} checks ok, ${bad} failed | V2.1 checks: ${good + bad - v22}, new in V2.2: ${v22} (${url.startsWith('http://127') ? path.basename(file) : url})`);
 process.exit(bad ? 1 : 0);

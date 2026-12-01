@@ -1,7 +1,67 @@
-<!doctype html><html lang="ko"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="icon" href="data:,"><title>ONE WAVE PRO V2.1</title><style> *{box-sizing:border-box}body{margin:0;background:#101722;color:#e8eef7;font:16px system-ui,sans-serif}main{max-width:780px;margin:auto;padding:20px}h1{font-size:26px}h2{font-size:19px;color:#8bd5ff}section{background:#1b2636;border:1px solid #354459;border-radius:14px;padding:16px;margin:16px 0}label{display:block;color:#b9c8da;font-size:14px;margin:10px 0}input,select,button{width:100%;padding:12px;border:1px solid #52647a;border-radius:8px;background:#111b29;color:white;font-size:16px;margin-top:5px}button{background:#275b80;cursor:pointer}table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}td,th{padding:9px 4px;text-align:right;border-bottom:1px solid #354459}td:first-child,th:first-child{text-align:left}small,p{color:#b9c8da;line-height:1.6}nav{display:grid;grid-template-columns:repeat(2,1fr);gap:8px}a{color:#8bd5ff;text-decoration:none;padding:10px;background:#1b2636;border-radius:8px} .key{color:#ffd477;font-weight:bold} .fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 12px}@media(max-width:400px){main{padding:12px}.fields{grid-template-columns:1fr}} body{color-scheme:dark}body.light{color-scheme:light;background:#f1f5f9;color:#172334}body.light section,body.light a{background:white;color:#17324d}body.light input,body.light select{background:white;color:#172334}body.light h2,body.light p,body.light label,body.light small{color:#334155}body.light .key{color:#925600}nav{margin-top:16px}button{margin-bottom:6px}section{scroll-margin-top:12px}details.help{border:1px solid #52647a;border-radius:9px;padding:12px;margin:10px 0}details.help summary{cursor:pointer;font-weight:bold;color:#8bd5ff}body.light details.help summary{color:#245b80}details.help p{margin:8px 0;font-size:14px}details.help svg{width:100%;max-width:420px;display:block;margin:auto} </style><main><h1>ONE WAVE PRO V2.1</h1><p>엘리엇 파동 · 가격대칭 · 기간대칭 · 리스크 관리 | 예시값을 실제 값으로 변경</p><button id="theme">라이트 / 다크 전환</button><label>종목명<input id="stock" placeholder="종목명 또는 코드"></label><div class="fields"><button id="save">종목 분석 저장</button><button id="load">저장 분석 불러오기</button></div><select id="records" aria-label="저장 종목"></select><button id="del">선택 기록 삭제</button><details class="help" open><summary>처음 사용한다면 · 전체 사용설명서</summary><p>① 아래 메뉴에서 계산 기능 선택 → ② 각 기능의 사용법 펼치기 → ③ 차트의 실제 가격·날짜로 예시값 교체 → ④ 자동 계산 결과 확인.</p><p>종목명 입력 후 종목 분석 저장을 누르면 현재 모든 입력값을 저장. 저장 목록에서 선택 후 불러오기. 기록은 해당 브라우저에만 보관되며 기기 간 동기화되지 않음. 전체 초기화는 현재 입력값만 초기화.</p><p>가격은 원, 수량은 주, 비율은 % 단위. 수정주가 등 동일한 차트 기준을 사용. 파동 번호는 직접 판별하며 계산 결과는 매매 확정 신호가 아님.</p></details><nav id="nav"></nav><div id="root"></div><button onclick="if(confirm('입력값을 초기화할까요?')){try{localStorage.removeItem('wavePro2')}catch(e){}location.reload()}">전체 초기화</button><p>피보나치 비율은 기술적 관찰 기준이며 실제 변곡점이나 수익을 보장하지 않음. 가격은 선형 기준, 기간은 달력일 기준(휴장일 미반영). 수수료·세금·슬리피지 제외.</p></main><script>
+<!doctype html><html lang="ko"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'unsafe-inline'; style-src 'unsafe-inline'; img-src 'self'; manifest-src 'self'; worker-src 'self'; connect-src 'none'; base-uri 'none'; form-action 'none'"><meta name="theme-color" content="#101722"><meta name="apple-mobile-web-app-title" content="WAVE PRO"><meta name="description" content="주식 파동의 가격·기간대칭을 계산하는 무료 관찰용 도구"><link rel="manifest" href="./manifest.webmanifest"><link rel="icon" href="./icon-192.png"><link rel="apple-touch-icon" href="./icon-192.png"><title>ONE WAVE PRO V2.2</title><style> *{box-sizing:border-box}body{margin:0;background:#101722;color:#e8eef7;font:16px system-ui,sans-serif}main{max-width:780px;margin:auto;padding:20px}h1{font-size:26px}h2{font-size:19px;color:#8bd5ff}section{background:#1b2636;border:1px solid #354459;border-radius:14px;padding:16px;margin:16px 0}label{display:block;color:#b9c8da;font-size:14px;margin:10px 0}input,select,button{width:100%;padding:12px;border:1px solid #52647a;border-radius:8px;background:#111b29;color:white;font-size:16px;margin-top:5px}button{background:#275b80;cursor:pointer}table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}td,th{padding:9px 4px;text-align:right;border-bottom:1px solid #354459}td:first-child,th:first-child{text-align:left}small,p{color:#b9c8da;line-height:1.6}nav{display:grid;grid-template-columns:repeat(2,1fr);gap:8px}a{color:#8bd5ff;text-decoration:none;padding:10px;background:#1b2636;border-radius:8px} .key{color:#ffd477;font-weight:bold} .fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 12px}@media(max-width:400px){main{padding:12px}.fields{grid-template-columns:1fr}} body{color-scheme:dark}body.light{color-scheme:light;background:#f1f5f9;color:#172334}body.light section,body.light a{background:white;color:#17324d}body.light input,body.light select{background:white;color:#172334}body.light h2,body.light p,body.light label,body.light small{color:#334155}body.light .key{color:#925600}nav{margin-top:16px}button{margin-bottom:6px}section{scroll-margin-top:12px}details.help{border:1px solid #52647a;border-radius:9px;padding:12px;margin:10px 0}details.help summary{cursor:pointer;font-weight:bold;color:#8bd5ff}body.light details.help summary{color:#245b80}details.help p{margin:8px 0;font-size:14px}details.help svg{width:100%;max-width:420px;display:block;margin:auto}
+h3{font-size:16px;color:#8bd5ff;margin:18px 0 6px}canvas{width:100%;display:block;border:1px solid #354459;border-radius:9px;margin:10px 0}[hidden]{display:none!important}
+.warn{color:#ffd477}.tight td,.tight th{font-size:13px;padding:8px 2px}.tight small{font-size:11px;display:block;white-space:normal}.tight.one td,.tight td:first-child,details.more td{white-space:nowrap}details.more td small{display:block;white-space:normal}details.more td,details.more th{font-size:14px}#trade_list td:last-child{white-space:normal}#cal_out .tight td:nth-child(2){overflow-wrap:anywhere}@media(max-width:400px){.tight td,.tight th{font-size:12px;padding:8px 1px}details.more{padding:10px 6px}details.more td,details.more th{font-size:13px;padding:8px 2px}}td small{font-size:12px}
+details.more{border:1px dashed #52647a;border-radius:9px;padding:12px;margin:12px 0}details.more summary{cursor:pointer;color:#b9c8da}details.more table{margin-top:8px}
+.month{display:grid;grid-template-columns:64px 1fr 64px;align-items:center;text-align:center;gap:8px}
+table.cal{table-layout:fixed;margin-top:8px}table.cal th,table.cal td{text-align:center;padding:6px 0;height:52px;vertical-align:top;border:1px solid #354459}table.cal th{height:auto}
+table.cal td.off{color:#8494a8}table.cal td.today{outline:2px solid #60a5fa;outline-offset:-2px}table.cal td b{display:block;width:22px;margin:3px auto 0;border-radius:11px;background:#ffd477;color:#101722;font-size:13px;line-height:22px}
+label.file{border:1px dashed #52647a;border-radius:8px;padding:10px;margin:5px 0}.png{margin-top:12px}button:focus-visible,input:focus-visible,select:focus-visible,summary:focus-visible,a:focus-visible{outline:3px solid #60a5fa;outline-offset:1px}
+body.light h3{color:#245b80}body.light .warn{color:#8a4b00!important}body.light details.more summary{color:#334155}body.light table.cal td.off{color:#64748b}body.light canvas,body.light table.cal td,body.light table.cal th{border-color:#cbd5e1}
+</style><main><h1>ONE WAVE PRO V2.2</h1><p>엘리엇 파동 · 가격대칭 · 기간대칭 · 리스크 관리 | 예시값을 실제 값으로 변경</p><button id="theme">라이트 / 다크 전환</button><button id="install" type="button" hidden>홈 화면에 설치</button><label>종목명<input id="stock" placeholder="종목명 또는 코드"></label><div class="fields"><button id="save">종목 분석 저장</button><button id="load">저장 분석 불러오기</button></div><select id="records" aria-label="저장 종목"></select><button id="del">선택 기록 삭제</button><details class="help" id="guide"><summary>처음 사용한다면 · 전체 사용설명서</summary>
+<p><b>1. 시작하기</b><br>메뉴에서 계산기 선택 → 사용법과 파동 그림 확인 → 예시값을 차트의 실제 가격·날짜로 교체. 결과는 자동으로 계산됨.</p>
+<p><b>2. 가격과 기간 함께 보기</b><br>통합 계산기에 ①②③의 가격과 날짜, 현재가를 입력하면 진행률, 비율별 목표 가격, 남은 등락률, 예상 날짜, 중첩 구간을 표시. 기준일에는 오늘 날짜(한국)가 자동으로 입력됨.</p>
+<p><b>3. 비율</b><br>통합 계산기는 23.6~423.6%의 12개 비율을 표시. 다른 파동 계산기는 결과 아래의 '전체·사용자 비율'을 펼쳐 확인 (중첩 가격대 계산은 기존 비율 사용). 원하는 비율은 설정에서 추가.</p>
+<p><b>4. 종목 저장</b><br>종목명 입력 → 종목 분석 저장. 목록에서 종목을 선택해 불러오기. 수정하려면 값을 바꾼 뒤 같은 이름으로 다시 저장. 기록은 이 브라우저에만 보관되며 기기끼리 동기화되지 않음.</p>
+<p><b>5. 백업과 달력</b><br>JSON 백업으로 기록을 보관하거나 다른 기기로 옮김. 복원할 때 내용이 다른 중복 종목은 덮어쓸지 먼저 확인. 저장한 종목의 예상일은 달력에서 함께 확인.</p>
+<p><b>6. 거래일과 비용</b><br>거래일은 주말과 휴장일을 빼고 계산. 미확인 휴장일은 따로 표시. 수수료율과 세금율을 설정에 입력하면 손익·매매 계산에 비용 반영 결과가 추가됨 (처음 값은 0%).</p>
+<p><b>7. 이미지 저장</b><br>각 계산기의 PNG 저장 버튼을 누르면 입력값과 결과가 이미지로 저장됨. 이미지는 기기 안에서 만들어짐.</p>
+<p><b>8. 휴대폰에 설치하고 오프라인에서 사용</b><br>Android Chrome: '홈 화면에 설치' 버튼이나 브라우저 메뉴의 앱 설치. iPhone Safari: 공유 → 홈 화면에 추가. 온라인에서 한 번 연 뒤에는 인터넷 없이도 사용 가능. iPhone에서는 Safari와 홈 화면 앱의 기록이 따로 보관될 수 있으므로 설치 전에 JSON 백업 권장.</p>
+<p><b>9. 초기화</b><br>전체 초기화는 현재 입력값만 예시값으로 되돌림. 종목 기록과 설정은 유지됨. 브라우저 데이터를 지우면 기록과 설정이 모두 사라지므로 미리 백업.</p>
+<p><b>꼭 확인</b><br>가격은 원, 수량은 주, 비율은 % 단위. 차트의 수정주가 기준을 통일하고 파동 번호는 직접 판단. 가격·기간대칭은 변곡점을 관찰하기 위한 기준이며 매수·매도 신호나 통계적 확률이 아님.</p></details><nav id="nav"></nav><div id="tools">
+<section id="sym"><h2>가격·기간대칭 통합 계산기</h2><div id="sym_help"></div><div class="fields">
+<label>파동 종류<select id="sym_mode" data-def="abc"><option value="abc">ABC 하락 (C파 관찰)</option><option value="up">상승 3파 관찰</option></select></label>
+<label>기간 기준<select id="sym_basis" data-def="cal"><option value="cal">달력일</option><option value="trd">거래일 (휴장일 반영)</option></select></label>
+<label><span id="sym_la"></span><input id="sym_a" type="number" inputmode="decimal" min="0" step="any" data-def="100000"></label>
+<label><span id="sym_lda"></span><input id="sym_da" type="date" data-def="2026-03-03"></label>
+<label><span id="sym_lb"></span><input id="sym_b" type="number" inputmode="decimal" min="0" step="any" data-def="60000"></label>
+<label><span id="sym_ldb"></span><input id="sym_db" type="date" data-def="2026-06-30"></label>
+<label><span id="sym_lc"></span><input id="sym_c" type="number" inputmode="decimal" min="0" step="any" data-def="80000"></label>
+<label><span id="sym_ldc"></span><input id="sym_dc" type="date" data-def="2026-08-31"></label>
+<label>현재가 (선택)<input id="sym_now" type="number" inputmode="decimal" min="0" step="any" data-def="50000"></label>
+<label>기준일 (오늘 자동 입력)<input id="sym_today" type="date"></label>
+<label>가격 중첩 허용 범위 (±%)<input id="sym_tolp" type="number" inputmode="decimal" min="0" step="any" data-def="2"></label>
+<label>날짜 중첩 허용 범위 (±달력일)<input id="sym_told" type="number" inputmode="numeric" min="0" step="1" data-def="5"></label>
+<label>차트에 표시할 비율<select id="sym_view" data-def="main"><option value="main">161.8%까지</option><option value="all">전체 비율</option></select></label>
+<label>&nbsp;<button id="sym_reset" type="button">기준일을 오늘로</button></label></div>
+<div id="sym_out" aria-live="polite"></div><canvas id="sym_chart" role="img" aria-label="가격·기간대칭 차트"></canvas><button class="png" data-png="sym" type="button">분석 결과 PNG 저장</button></section>
+<section id="cal"><h2>종목별 예상 변곡일 달력</h2><div id="cal_help"></div><div class="fields">
+<label>종목<select id="cal_stock"></select></label><label>표시할 비율<select id="cal_ratio"><option value="main">61.8 · 100 · 161.8%</option><option value="all">전체 비율</option></select></label></div>
+<div class="month"><button id="cal_prev" type="button" aria-label="이전 달">◀</button><b id="cal_title"></b><button id="cal_next" type="button" aria-label="다음 달">▶</button></div>
+<button id="cal_today" type="button">이번 달</button><div id="cal_out" aria-live="polite"></div></section>
+<section id="trade"><h2>거래일 계산기 (휴장일 반영)</h2><div id="trade_help"></div><div class="fields">
+<label>시작일<input id="trade_a" type="date" data-def="2026-09-01"></label><label>더할 거래일 수<input id="trade_n" type="number" inputmode="numeric" min="1" step="1" data-def="20"></label>
+<label>종료일 (기간 계산용)<input id="trade_b" type="date" data-def="2026-10-30"></label></div>
+<div id="trade_out" aria-live="polite"></div><details class="more"><summary>적용한 휴장일 목록</summary><div id="trade_list"></div></details><button class="png" data-png="trade" type="button">결과 PNG 저장</button></section>
+<section id="set"><h2>사용자 비율·수수료·세금 설정</h2><div id="set_help"></div><div class="fields">
+<label>사용자 지정 비율 (%, 쉼표로 구분, 최대 10개)<input id="set_custom" type="text" inputmode="text" autocomplete="off" placeholder="예: 88.6, 113, 300"></label>
+<label>매수 수수료율 (%)<input id="set_buy" type="number" inputmode="decimal" min="0" step="any"></label>
+<label>매도 수수료율 (%)<input id="set_sell" type="number" inputmode="decimal" min="0" step="any"></label>
+<label>매도 세금율 (%)<input id="set_tax" type="number" inputmode="decimal" min="0" step="any"></label></div><div id="set_out" aria-live="polite"></div></section>
+<section id="backup"><h2>종목 기록 백업·복원</h2><div id="backup_help"></div><div class="fields"><button id="backup_save" type="button">JSON 백업 저장</button><label class="file">JSON 백업 복원<input id="backup_file" type="file" accept=".json,application/json"></label></div><div id="backup_out" aria-live="polite"></div></section>
+</div><div id="root"></div><button onclick="if(confirm('입력값을 초기화할까요?')){try{localStorage.removeItem('wavePro2')}catch(e){}location.reload()}">전체 초기화</button><p>피보나치 비율은 기술적 관찰 기준이며 실제 변곡점이나 수익을 보장하지 않음. 가격은 선형 기준(로그 계산기 제외). 기존 결과표의 기간대칭은 달력일, 일봉은 주말만 제외한 기준이며 휴장일 반영 결과는 따로 표시. 비용은 직접 입력한 수수료율·세금율만 별도로 반영하며 슬리피지는 제외. 입력값은 외부로 보내지 않음.</p></main><script>
 const R=[.618,.786,1,1.272,1.618,2,2.618],F=[.236,.382,.5,.618,.786],fmt=n=>Number.isFinite(n)?(Math.round(n)||0).toLocaleString('ko-KR'):'—',price=n=>Number.isFinite(n)&&Math.round(n)>0?fmt(n)+'원':'유효 범위 밖',pct=n=>n.toFixed(2)+'%',table=(h,rows)=>'<table><thead><tr>'+h.map(x=>'<th>'+x+'</th>').join('')+'</tr></thead><tbody>'+rows.map(r=>'<tr'+(r[0]==='100%'||r[0]==='161.8%'?' class="key"':'')+'>'+r.map(x=>'<td>'+x+'</td>').join('')+'</tr>').join('')+'</tbody></table>',ratio=r=>+(r*100).toFixed(1)+'%',err='입력값과 고점·저점 순서를 확인해 줘.',day=s=>/^\d{4}-\d{2}-\d{2}$/.test(s)&&s>='1900'?Date.parse(s+'T00:00:00Z'):NaN,iso=t=>{let d=new Date(t);return d.getUTCFullYear()<=9999?d.toISOString().slice(0,10):'유효 범위 밖'},obj=x=>x&&typeof x==='object'&&!Array.isArray(x)?x:{};
-const guides={"abc": ["C파 하락 목표와 현재 진행률 확인", "A파 시작 고점 → A파 종료 저점 → B파 반등 고점 순서로 입력. 현재가는 선택 항목.", "100,000 → 60,000 → 80,000원: C=A 목표 40,000원. 현재가 40,000원이면 C/A 100%.", "100%는 가격 길이의 대칭이며 하락 종료 보장은 아님."], "up": ["상승 3파 목표 계산", "1파 시작 저점, 1파 고점, 2파 눌림 저점을 입력.", "50,000 → 70,000 → 58,000원: 2파 되돌림 60%, 161.8% 목표 90,360원.", "2파가 1파 시작점을 깨면 이 파동 가설을 재검토."], "five": ["상승 5파 목표 계산", "1파 저점과 고점, 4파 조정 저점을 입력.", "50,000 → 70,000원, 4파 저점 85,000원: 100% 목표 105,000원.", "4파 저점이 확정되지 않았다면 가정값으로만 활용."], "fib": ["눌림 지지 및 반등 저항 계산", "같은 파동의 최저가와 최고가를 입력. 상승 후 조정은 눌림 열, 하락 후 반등은 반등 열을 확인.", "50,000~100,000원: 38.2% 눌림 80,900원, 반등 69,100원.", "가격대는 지지·저항 후보이며 실제 반응 확인 필요."], "time": ["과거 파동의 기간을 다음 파동에 적용", "C파 예측: A파 시작일, A파 종료일, B파 고점일(C파 시작일). 상승 3파 예측: 1파 저점일, 1파 고점일, 2파 저점일.", "2023-01-30 → 2023-07-24, 예측 시작 2025-05-19: 기준 175일, 100% 날짜 2025-11-10.", "달력일 기준. 주말·공휴일 포함. 예상일은 변곡 관찰 후보."], "risk": ["손익비와 손실 한도에 맞는 수량 계산", "매수가, 그보다 낮은 손절가, 더 높은 목표가, 투자 가능 금액과 허용 손실액을 원 단위로 입력.", "50,000 / 47,000 / 60,000원, 투자금 1,000만원, 허용 손실 10만원: 33주, 손익비 1:3.33.", "수수료·세금·갭하락 미반영. 실제 손실은 한도를 넘을 수 있음."], "log": ["가격 비율 기반 확장과 되돌림", "기준 파동 시작가·종료가, 다음 파동 시작가 입력. 상승과 하락 모두 가능.", "100,000 → 60,000원, 다음 시작 80,000원: 로그 100% 확장 48,000원.", "선형 가격 차이가 아닌 가격 배율 사용. 되돌림 열은 기준 파동 종료가에서 역방향 계산."], "down": ["하락 3파 또는 5파 목표 계산", "하락 1파 시작 고점과 저점, 2파(3파 계산) 또는 4파(5파 계산) 반등 고점 입력. 4파 반등 고점은 보통 1파 저점보다 낮음.", "3파: 100,000 → 60,000원, 2파 반등 80,000원이면 100% 목표 40,000원. 5파: 4파 반등이 45,000원이면 100% 목표 5,000원.", "0원 이하 결과는 유효 범위 밖. 파동 구분은 직접 판단."], "period": ["봉 수 기준 예상 변곡일", "기준 파동의 봉 간격 수, 단위 1=일봉 / 2=주봉 / 3=월봉, 다음 파동 시작일 입력.", "16주, 2026-12-01 시작: 100%는 2027-03-23.", "일봉은 평일만 계산(공휴일 미반영), 주봉은 7일, 월봉은 달력 월. 실제 봉 날짜와 차이 가능."], "cluster": ["두 상승 파동의 눌림 가격 중첩 탐색", "각 파동의 저점·고점과 허용 가격 차이(%) 입력.", "50,000~100,000원과 60,000~90,000원, 허용 2%: 가까운 되돌림 가격 쌍을 표로 표시.", "두 상승 파동의 눌림만 비교. 중첩은 지지 보장이 아님."], "sell": ["분할매도 실현 손익 계산", "평균 매입가, 보유 수량, 각 매도 가격·수량 입력. 사용하지 않는 차수는 수량 0, 가격은 양수 유지.", "50,000원 100주를 60,000원 30주, 70,000원 40주, 80,000원 30주 매도: 수익 200만원.", "총 매도 수량은 보유량 이하. 비용 제외."], "avg": ["분할매수 후 평균단가 계산", "각 매수 가격과 주 수를 입력. 사용하지 않는 차수는 수량 0, 가격은 양수 유지.", "50,000원 10주 + 48,000원 10주: 평단 49,000원, 총 20주.", "수량 가중 평균이며 수수료 제외."]};
-function help(id){let g=guides[id];let diagram='';if(['abc','up','time'].includes(id)){let down=id==='abc'||id==='time';diagram=`<svg viewBox="0 0 320 145" role="img" aria-label="파동 입력 위치"><path d="${down?'M30 25 L110 105 L195 45 L290 125':'M30 115 L110 25 L195 85 L290 15'}" fill="none" stroke="#60a5fa" stroke-width="3"/><g fill="currentColor" font-size="11"><text x="10" y="${down?15:135}">① 시작</text><text x="85" y="${down?125:15}">② 종료</text><text x="165" y="${down?35:105}">③ 다음 시작</text><text x="${down?245:228}" y="${down?140:14}">예상 목표</text></g></svg>`}return `<details class="help"><summary>사용법 · 입력 예시 보기</summary><p><b>언제 사용?</b> ${g[0]}</p>${diagram}<p><b>입력 방법</b> ${g[1]}</p><p><b>계산 예시</b> ${g[2]}</p><p><b>주의</b> ${g[3]}</p></details>`}
+const guides={"abc": ["C파 하락 목표와 현재 진행률 확인", "A파 시작 고점 → A파 종료 저점 → B파 반등 고점 순서로 입력. 현재가는 선택 항목.", "100,000 → 60,000 → 80,000원: C=A 목표 40,000원. 현재가 40,000원이면 C/A 100%.", "100%는 가격 길이의 대칭이며 하락 종료 보장은 아님."], "up": ["상승 3파 목표 계산", "1파 시작 저점, 1파 고점, 2파 눌림 저점을 입력.", "50,000 → 70,000 → 58,000원: 2파 되돌림 60%, 161.8% 목표 90,360원.", "2파가 1파 시작점을 깨면 이 파동 가설을 재검토."], "five": ["상승 5파 목표 계산", "1파 저점과 고점, 4파 조정 저점을 입력.", "50,000 → 70,000원, 4파 저점 85,000원: 100% 목표 105,000원.", "4파 저점이 확정되지 않았다면 가정값으로만 활용."], "fib": ["눌림 지지 및 반등 저항 계산", "같은 파동의 최저가와 최고가를 입력. 상승 후 조정은 눌림 열, 하락 후 반등은 반등 열을 확인.", "50,000~100,000원: 38.2% 눌림 80,900원, 반등 69,100원.", "가격대는 지지·저항 후보이며 실제 반응 확인 필요."], "time": ["과거 파동의 기간을 다음 파동에 적용", "C파 예측: A파 시작일, A파 종료일, B파 고점일(C파 시작일). 상승 3파 예측: 1파 저점일, 1파 고점일, 2파 저점일.", "2023-01-30 → 2023-07-24, 예측 시작 2025-05-19: 기준 175일, 100% 날짜 2025-11-10.", "달력일 기준. 주말·공휴일 포함 (휴장 여부는 아래 전체 비율 표에 표시). 예상일은 변곡 관찰 후보."], "risk": ["손익비와 손실 한도에 맞는 수량 계산", "매수가, 그보다 낮은 손절가, 더 높은 목표가, 투자 가능 금액과 허용 손실액을 원 단위로 입력.", "50,000 / 47,000 / 60,000원, 투자금 1,000만원, 허용 손실 10만원: 33주, 손익비 1:3.33.", "기본 표는 수수료·세금 제외. 설정에 비용을 입력하면 아래에 반영 결과를 표시. 갭하락은 미반영이며 실제 손실은 한도를 넘을 수 있음."], "log": ["가격 비율 기반 확장과 되돌림", "기준 파동 시작가·종료가, 다음 파동 시작가 입력. 상승과 하락 모두 가능.", "100,000 → 60,000원, 다음 시작 80,000원: 로그 100% 확장 48,000원.", "선형 가격 차이가 아닌 가격 배율 사용. 되돌림 열은 기준 파동 종료가에서 역방향 계산."], "down": ["하락 3파 또는 5파 목표 계산", "하락 1파 시작 고점과 저점, 2파(3파 계산) 또는 4파(5파 계산) 반등 고점 입력. 4파 반등 고점은 보통 1파 저점보다 낮음.", "3파: 100,000 → 60,000원, 2파 반등 80,000원이면 100% 목표 40,000원. 5파: 4파 반등이 45,000원이면 100% 목표 5,000원.", "0원 이하 결과는 유효 범위 밖. 파동 구분은 직접 판단."], "period": ["봉 수 기준 예상 변곡일", "기준 파동의 봉 간격 수, 단위 1=일봉 / 2=주봉 / 3=월봉, 다음 파동 시작일 입력.", "16주, 2026-12-01 시작: 100%는 2027-03-23.", "기본 표의 일봉은 평일만 계산(공휴일 미반영). 휴장일을 반영한 일봉은 아래 전체 비율 표에서 확인. 주봉은 7일, 월봉은 달력 월 기준이며 실제 봉 날짜와 차이 가능."], "cluster": ["두 상승 파동의 눌림 가격 중첩 탐색", "각 파동의 저점·고점과 허용 가격 차이(%) 입력.", "50,000~100,000원과 60,000~90,000원, 허용 2%: 가까운 되돌림 가격 쌍을 표로 표시.", "두 상승 파동의 눌림만 비교. 중첩은 지지 보장이 아님."], "sell": ["분할매도 실현 손익 계산", "평균 매입가, 보유 수량, 각 매도 가격·수량 입력. 사용하지 않는 차수는 수량 0, 가격은 양수 유지.", "50,000원 100주를 60,000원 30주, 70,000원 40주, 80,000원 30주 매도: 수익 200만원.", "총 매도 수량은 보유량 이하. 기본 표는 비용 제외이며, 설정에 비용을 입력하면 순손익을 추가로 표시."], "avg": ["분할매수 후 평균단가 계산", "각 매수 가격과 주 수를 입력. 사용하지 않는 차수는 수량 0, 가격은 양수 유지.", "50,000원 10주 + 48,000원 10주: 평단 49,000원, 총 20주.", "수량 가중 평균이며 기본 표는 수수료 제외. 설정에 비용을 입력하면 수수료 포함 단가와 손익분기 매도가를 추가로 표시."]};
+const DOWN='M30 25 L110 105 L195 45 L290 125',UP='M30 115 L110 25 L195 85 L290 15';
+const PICS={abc:[DOWN,[10,15,'① 시작'],[85,125,'② 종료'],[165,35,'③ 다음 시작'],[245,140,'예상 목표']],time:[DOWN,[10,15,'① 시작'],[85,125,'② 종료'],[165,35,'③ 다음 시작'],[245,140,'예상 목표']],
+up:[UP,[10,135,'① 시작'],[85,15,'② 종료'],[165,105,'③ 다음 시작'],[228,14,'예상 목표']],
+five:['M25 125 L75 75 L105 100 L175 40 L210 62 L290 15',[8,141,'① 1파 시작'],[34,64,'② 1파 고점'],[196,86,'③ 4파 저점'],[214,14,'5파 목표']],
+fib:['M25 115 L135 24 L215 72',[10,135,'① 저점'],[112,15,'② 고점'],[222,78,'상승 후 눌림'],[160,130,'하락 후 반등은 반대 방향']],
+log:[DOWN,[10,15,'① 시작가'],[80,125,'② 종료가'],[160,35,'③ 다음 시작가'],[245,140,'예상 목표']],
+down:['M25 22 L80 75 L115 45 L185 105 L215 88 L290 128',[8,14,'① 1파 시작 고점'],[30,94,'② 1파 저점'],[100,35,'③ 2파 고점 (3파 계산)'],[196,78,'③ 4파 고점 (5파 계산)']],
+period:[DOWN,[10,15,'① 시작'],[60,125,'② 종료 (①~② 봉 수)'],[160,35,'③ 다음 시작일'],[255,140,'예상일']],
+cluster:['M20 122 L95 24 M190 108 L262 38',[30,138,'A 저점'],[104,26,'A 고점'],[200,126,'B 저점'],[271,40,'B 고점']]};
+const picture=id=>PICS[id]?`<svg viewBox="0 0 320 145" role="img" aria-label="파동 입력 위치"><path d="${PICS[id][0]}" fill="none" stroke="#60a5fa" stroke-width="3"/><g fill="currentColor" font-size="11">${PICS[id].slice(1).map(([x,y,t])=>`<text x="${x}" y="${y}">${t}</text>`).join('')}</g></svg>`:'';
+function help(id){let g=guides[id];return `<details class="help"><summary>사용법 · 입력 예시 보기</summary><p><b>언제 사용?</b> ${g[0]}</p>${picture(id)}<p><b>입력 방법</b> ${g[1]}</p><p><b>계산 예시</b> ${g[2]}</p><p><b>주의</b> ${g[3]}</p></details>`}
 const specs=[
 ['abc','ABC 하락파동',[['a','A파 시작 고점',100000],['b','A파 종료 저점',60000],['c','B파 반등 고점',80000],['now','현재가 (선택)',40000]],v=>v.a>v.b&&v.b>0&&v.c>v.b?`<p>A파 길이 ${fmt(v.a-v.b)}원 · 현재 C/A ${v.now>0?v.now>v.c?'B파 고점 위 (C파 진행 전)':pct((v.c-v.now)/(v.a-v.b)*100):'—'}</p>`+table(['C/A','목표가'],R.map(r=>[ratio(r),price(v.c-(v.a-v.b)*r)])):err],
 ['up','상승 3파',[['a','1파 시작 저점',50000],['b','1파 고점',70000],['c','2파 저점',58000]],v=>v.a>0&&v.b>v.c&&v.c>v.a?`<p>2파 되돌림 ${pct((v.b-v.c)/(v.b-v.a)*100)}</p>`+table(['확장','목표가','2파 저점 대비'],R.map(r=>[ratio(r),price(v.c+(v.b-v.a)*r),pct((v.b-v.a)*r/v.c*100)])):err],
@@ -15,15 +75,271 @@ const specs=[
 ['cluster','피보나치 중첩 가격대',[['a','파동 A 저점',50000],['b','파동 A 고점',100000],['c','파동 B 저점',60000],['d','파동 B 고점',90000],['tol','허용 가격 차이 (%)',2]],v=>{if(!(v.a>0&&v.b>v.a&&v.c>0&&v.d>v.c&&v.tol>=0&&v.tol<=100))return err;let rows=[];for(let r of F)for(let s of F){let x=v.b-(v.b-v.a)*r,y=v.d-(v.d-v.c)*s,m=(x+y)/2,g=Math.abs(x-y)/m*100;if(g<=v.tol)rows.push([ratio(r)+' / '+ratio(s),price(Math.min(x,y))+' ~ '+price(Math.max(x,y)),pct(g)])}return rows.length?table(['A/B 되돌림','중첩 범위','차이'],rows):'허용 범위 내 중첩 없음'}],
 ['sell','분할매도 수익금',[['a','평균 매입가',50000],['q','보유 수량',100],['p1','1차 매도가',60000],['q1','1차 수량',30],['p2','2차 매도가',70000],['q2','2차 수량',40],['p3','3차 매도가',80000],['q3','3차 수량',30]],v=>{let q=v.q1+v.q2+v.q3,m=v.p1*v.q1+v.p2*v.q2+v.p3*v.q3;if(![v.q,v.q1,v.q2,v.q3].every(x=>Number.isInteger(x)&&x>=0)||q>v.q||q<=0||![v.a,v.p1,v.p2,v.p3].every(x=>x>0))return err;return table(['항목','결과'],[['매도금액',price(m)],['실현 손익',fmt(m-v.a*q)+'원'],['실현 수익률',pct((m/v.a/q-1)*100)],['잔여 수량',fmt(v.q-q)+'주']])}],
 ['avg','분할매수 평균단가',[['p1','1차 가격',50000],['q1','1차 수량',10],['p2','2차 가격',48000],['q2','2차 수량',10],['p3','3차 가격',46000],['q3','3차 수량',0]],v=>{let q=v.q1+v.q2+v.q3,c=v.p1*v.q1+v.p2*v.q2+v.p3*v.q3;return q>0&&[v.q1,v.q2,v.q3].every(x=>x>=0&&Number.isInteger(x))&&[v.p1,v.p2,v.p3].every(x=>x>0)?table(['항목','결과'],[['평균단가',price(c/q)],['총 수량',fmt(q)+'주'],['총 매수금',price(c)]]):err}]
-];let saved={};try{saved=obj(JSON.parse(localStorage.getItem('wavePro2')))}catch(e){};for(const [id,title,fields,calc] of specs){nav.insertAdjacentHTML('beforeend',`<a href="#${id}">${title}</a>`);root.insertAdjacentHTML('beforeend',`<section id="${id}"><h2>${title}</h2>${help(id)}<div class="fields">${fields.map(([k,l,d,t])=>`<label>${l}<input id="${id}_${k}" type="${t||'number'}" ${t?'':'inputmode="decimal" min="0" step="any"'} value="${d}"></label>`).join('')}</div><div id="${id}_out" aria-live="polite"></div></section>`);for(const [k] of fields){let el=document.getElementById(id+'_'+k);if(saved[id+'_'+k]!=null)el.value=saved[id+'_'+k];el.addEventListener('input',update)}function update(){let v={};for(const [k,l,d,t] of fields){let el=document.getElementById(id+'_'+k);saved[id+'_'+k]=el.value;v[k]=t?el.value:el.value===''?NaN:Number(el.value)}try{localStorage.setItem('wavePro2',JSON.stringify(saved))}catch(e){}let html=err;try{html=calc(v)}catch(e){}document.getElementById(id+'_out').innerHTML=html}update()}
+];let later=()=>{},onRecords=()=>{},saved={};try{saved=obj(JSON.parse(localStorage.getItem('wavePro2')))}catch(e){};for(const [id,title,fields,calc] of specs){nav.insertAdjacentHTML('beforeend',`<a href="#${id}">${title}</a>`);root.insertAdjacentHTML('beforeend',`<section id="${id}"><h2>${title}</h2>${help(id)}<div class="fields">${fields.map(([k,l,d,t])=>`<label>${l}<input id="${id}_${k}" type="${t||'number'}" ${t?'':'inputmode="decimal" min="0" step="any"'} value="${d}"></label>`).join('')}</div><div id="${id}_out" aria-live="polite"></div></section>`);for(const [k] of fields){let el=document.getElementById(id+'_'+k);if(saved[id+'_'+k]!=null)el.value=saved[id+'_'+k];el.addEventListener('input',update)}function update(){let v={};for(const [k,l,d,t] of fields){let el=document.getElementById(id+'_'+k);saved[id+'_'+k]=el.value;v[k]=t?el.value:el.value===''?NaN:Number(el.value)}try{localStorage.setItem('wavePro2',JSON.stringify(saved))}catch(e){}let html=err;try{html=calc(v)}catch(e){}document.getElementById(id+'_out').innerHTML=html;later(id)}update()}
 
 const $=id=>document.getElementById(id);let records=Object.create(null);
 function read(){records=Object.create(null);try{for(const [k,v] of Object.entries(obj(JSON.parse(localStorage.getItem('waveRecords2')))))if(obj(v)===v)records[k]=v}catch(e){}}
-function refresh(pick){const keep=pick??$('records').value;$('records').replaceChildren();for(let k of Object.keys(records)){let o=document.createElement('option');o.value=k;o.textContent=k;$('records').append(o)}if(Object.hasOwn(records,keep))$('records').value=keep}
+function refresh(pick){const keep=pick??$('records').value;$('records').replaceChildren();for(let k of Object.keys(records)){let o=document.createElement('option');o.value=k;o.textContent=k;$('records').append(o)}if(Object.hasOwn(records,keep))$('records').value=keep;onRecords()}
 function store(msg){try{localStorage.setItem('waveRecords2',JSON.stringify(records));return true}catch(e){read();refresh();alert(msg);return false}}
 read();refresh();addEventListener('storage',e=>{if(e.key==='waveRecords2'||e.key===null){read();refresh()}});
 $('save').onclick=()=>{let k=$('stock').value.trim();if(!k)return alert('종목명을 입력해 줘.');read();if(Object.hasOwn(records,k)&&!confirm('기존 기록을 덮어쓸까요?'))return;read();records[k]={...saved};if(store('브라우저 저장 실패')){refresh(k);alert('저장 완료')}};
-$('load').onclick=()=>{let k=$('records').value;if(!Object.hasOwn(records,k))return;$('stock').value=k;const rec=records[k];for(const el of $('root').querySelectorAll('input')){el.value=Object.hasOwn(rec,el.id)?rec[el.id]:el.defaultValue;el.dispatchEvent(new Event('input'))}};
+$('load').onclick=()=>{let k=$('records').value;if(!Object.hasOwn(records,k))return;$('stock').value=k;const rec=records[k];for(const el of document.querySelectorAll('#tools [data-def],#root input')){const def=el.dataset.def??el.defaultValue;el.value=Object.hasOwn(rec,el.id)?rec[el.id]:def;if(el.tagName==='SELECT'&&!el.value)el.value=def;el.dispatchEvent(new Event('input'))}setToday();symRender()};
 $('del').onclick=()=>{let k=$('records').value;if(k&&confirm('선택 기록 삭제?')){read();delete records[k];if(store('저장 실패'))refresh()}};
 $('theme').onclick=()=>{document.body.classList.toggle('light');try{localStorage.setItem('waveTheme',document.body.classList.contains('light')?'light':'dark')}catch(e){}};try{if(localStorage.getItem('waveTheme')==='light')document.body.classList.add('light')}catch(e){}
+
+// ==================================================================== V2.2
+// Everything below is added around the 12 calculators of V2.1: their formulas, result tables and saved records are unchanged.
+const VERSION='2.2.0',DAY=864e5,ALL=[.236,.382,.5,.618,.786,1,1.272,1.382,1.618,2,2.618,4.236],KEY=[.618,1,1.618];
+const NOTICE='가격·기간대칭은 변곡점을 관찰하기 위한 기준이며, 매수·매도 신호나 통계적 확률이 아님.';
+const esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+const signed=n=>{if(!Number.isFinite(n))return '—';const r=+n.toFixed(2)||0;return (r>0?'+':'')+r.toFixed(2)+'%'};
+const rl=r=>+(r*100).toFixed(2)+'%';
+const num=s=>s==null||String(s).trim()===''?NaN:Number(s);
+const todayKR=()=>{const p=Object.fromEntries(new Intl.DateTimeFormat('en-US',{timeZone:'Asia/Seoul',year:'numeric',month:'2-digit',day:'2-digit'}).formatToParts(new Date()).map(x=>[x.type,x.value]));return `${p.year}-${p.month}-${p.day}`};
+const dday=(t,today)=>{const n=Math.round((t-today)/DAY);return !Number.isFinite(n)?'—':n===0?'D-day':n>0?'D-'+n:'D+'+-n};
+const say=(id,text)=>{$(id).textContent=text};
+
+// ---------------------------------------------------------------- Korean market closures (weekdays only)
+// CLOSED: weekdays without trading between KNOWN_FROM and KNOWN_TO, taken from real trading days.
+// PLAN: expected closures after that. The exchange's own notice was not seen, so each of them is shown as unconfirmed.
+const KNOWN_FROM='2021-01-04',KNOWN_TO='2026-11-30',PLAN_TO='2027-12-31';
+const CLOSED={2021:'0211 0212 0301 0505 0519 0816 0920 0921 0922 1004 1011 1231',2022:'0131 0201 0202 0301 0309 0505 0601 0606 0815 0909 0912 1003 1010 1230',
+2023:'0123 0124 0301 0501 0505 0529 0606 0815 0928 0929 1002 1003 1009 1225 1229',2024:'0101 0209 0212 0301 0410 0501 0506 0515 0606 0815 0916 0917 0918 1001 1003 1009 1225 1231',
+2025:'0101 0127 0128 0129 0130 0303 0501 0505 0506 0603 0606 0815 1003 1006 1007 1008 1009 1225 1231',2026:'0101 0216 0217 0218 0302 0501 0505 0525 0603 0717 0817 0924 0925 1005 1009'};
+const PLAN=[['2026-12-25','성탄절'],['2026-12-31','연말 휴장'],['2027-01-01','신정'],['2027-02-08','설 연휴'],['2027-02-09','설날 대체공휴일'],['2027-03-01','삼일절'],['2027-05-03','노동절 대체공휴일'],
+['2027-05-05','어린이날'],['2027-05-13','부처님오신날 (정부 보도자료에서 날짜 미확인)'],['2027-07-19','제헌절 대체공휴일'],['2027-08-16','광복절 대체공휴일'],['2027-09-14','추석 연휴'],['2027-09-15','추석'],['2027-09-16','추석 연휴'],
+['2027-10-04','개천절 대체공휴일'],['2027-10-11','한글날 대체공휴일'],['2027-12-27','성탄절 대체공휴일'],['2027-12-31','연말 휴장']];
+const closedT=new Set(Object.entries(CLOSED).flatMap(([y,s])=>s.split(' ').map(d=>day(`${y}-${d.slice(0,2)}-${d.slice(2)}`)))),planT=new Map(PLAN.map(([d,n])=>[day(d),n]));
+const weekend=t=>new Date(t).getUTCDay()%6===0,trades=t=>!weekend(t)&&!closedT.has(t)&&!planT.has(t);
+const why=t=>weekend(t)?'주말':closedT.has(t)?'휴장':planT.has(t)?'휴장 예정·미확인':'';
+const LIMIT=40000;                                                       // trading days per step: about 160 years
+function tradeAdd(t,n){if(!Number.isFinite(t)||!(n>=0)||n>LIMIT)return NaN;while(n>0){t+=DAY;if(trades(t))n--}return t}
+function tradeCount(a,b){if(!(b-a<=LIMIT*1.5*DAY))return NaN;let n=0;for(let t=a+DAY;t<=b;t+=DAY)if(trades(t))n++;return n}      // after a, up to and including b
+function cover(...ts){const xs=ts.filter(Number.isFinite),lo=Math.min(...xs),hi=Math.max(...xs),out=[];
+  if(hi>day(KNOWN_TO)&&lo<=day(PLAN_TO))out.push(`⚠ ${KNOWN_TO} 이후 휴장일은 미확인 예정일이며 거래소 공지에 따라 바뀔 수 있음.`);
+  if(lo<day(KNOWN_FROM)||hi>day(PLAN_TO))out.push(`⚠ ${KNOWN_FROM} 이전과 ${PLAN_TO} 이후는 휴장일 자료가 없어 휴장 여부는 주말만 확인.`);return out}
+const notes=list=>list.map(x=>`<p class="warn">${x}</p>`).join('');
+const showDate=t=>Number.isFinite(t)&&iso(t)!=='유효 범위 밖'?iso(t)+(why(t)?` <small>(${why(t)})</small>`:''):'유효 범위 밖';
+function monthAdd(t,n){const d=new Date(t),keep=d.getUTCDate();d.setUTCDate(1);d.setUTCMonth(d.getUTCMonth()+n);const last=new Date(Date.UTC(d.getUTCFullYear(),d.getUTCMonth()+1,0)).getUTCDate();d.setUTCDate(Math.min(keep,last));return d.getTime()}
+
+// ---------------------------------------------------------------- settings: own ratios, fee and tax rates (0 until entered)
+const SET={custom:'',buy:'0',sell:'0',tax:'0'};let settings={...SET};
+function readSettings(){settings={...SET};try{const s=obj(JSON.parse(localStorage.getItem('waveSettings2')));for(const k in SET)if(typeof s[k]==='string'&&s[k].length<=200)settings[k]=s[k]}catch(e){}}
+function customRatios(){const bad=[],list=[];for(const x of settings.custom.split(/[\s,]+/).filter(Boolean)){const n=Number(x.replace(/%$/,''));if(!(n>0&&n<=1000)||list.length>=10)bad.push(x);else list.push(+(n/100).toFixed(6))}return {list,bad}}
+const ratios=()=>[...new Set([...ALL,...customRatios().list])].sort((a,b)=>a-b);
+function costs(){const b=num(settings.buy),s=num(settings.sell),t=num(settings.tax);return [b,s,t].every(x=>x>=0&&x<=30)?{buy:b/100,sell:(s+t)/100,any:b+s+t>0}:null}
+
+// ---------------------------------------------------------------- extra results below the 12 calculators
+const valsOf=(id,src)=>Object.fromEntries(specs.find(s=>s[0]===id)[2].map(([k,l,d,t])=>{const x=src[id+'_'+k]??String(d);return [k,t?x:num(x)]}));
+const EXT={abc:[['C파 목표',(v,r)=>v.c-(v.a-v.b)*r]],up:[['3파 목표',(v,r)=>v.c+(v.b-v.a)*r]],five:[['5파 목표',(v,r)=>v.c+(v.b-v.a)*r]],down:[['하락 목표',(v,r)=>v.c-(v.a-v.b)*r]],
+  fib:[['상승 후 눌림',(v,r)=>v.b-(v.b-v.a)*r],['하락 후 반등',(v,r)=>v.a+(v.b-v.a)*r]],log:[['로그 확장',(v,r)=>v.c*Math.pow(v.b/v.a,r)],['로그 되돌림',(v,r)=>v.b*Math.pow(v.a/v.b,r)]]};
+const periodT=(v,n)=>v.unit===1?tradeAdd(day(v.c),n):v.unit===2?day(v.c)+7*n*DAY:monthAdd(day(v.c),n);
+for(const id of [...Object.keys(EXT),'time','period'])$(id).insertAdjacentHTML('beforeend',`<details class="more" id="${id}_more"><summary>${EXT[id]?'전체·사용자 비율과 가격 그림':'전체·사용자 비율과 휴장일 확인'}</summary><div id="${id}_ext"></div>${EXT[id]?`<canvas id="${id}_ladder" role="img" aria-label="피보나치 목표 가격 그림"></canvas>`:''}</details>`);
+for(const id of ['risk','sell','avg'])$(id).insertAdjacentHTML('beforeend',`<div id="${id}_cost" class="cost" aria-live="polite"></div>`);
+for(const [id] of specs)$(id).insertAdjacentHTML('beforeend',`<button class="png" data-png="${id}" type="button">결과 PNG 저장</button>`);
+function costTable(id,v){const c=costs();if(!c)return '<p class="warn">수수료·세금율은 각각 0~30%로 입력해 줘.</p>';
+  if(!c.any)return '<p><small>수수료·세금율이 모두 0%라 비용은 빠져 있음. 설정에서 직접 입력하면 아래에 비용 반영 결과를 표시.</small></p>';
+  const head='<h3>수수료·세금 반영 결과</h3>';
+  if(id==='risk'){const buy=v.a*(1+c.buy),loss=buy-v.b*(1-c.sell),gain=v.c*(1-c.sell)-buy,q=Math.floor(Math.min(v.cash/buy,v.loss/loss)+1e-9);
+    return head+table(['항목','결과'],[['최대 매수 수량',fmt(q)+'주'],['필요 금액',fmt(q*buy)+'원'],['손절 시 순손실',fmt(q*loss)+'원'],['목표가 도달 시 순손익',fmt(q*gain)+'원'],['손익비',gain>0?'1 : '+(gain/loss).toFixed(2):'비용을 빼면 이익 없음'],['손익분기 매도가',price(buy/(1-c.sell))]])}
+  if(id==='sell'){const n=v.q1+v.q2+v.q3,m=v.p1*v.q1+v.p2*v.q2+v.p3*v.q3,paid=v.a*n*(1+c.buy),net=m*(1-c.sell)-paid;
+    return head+table(['항목','결과'],[['매수 수수료',fmt(v.a*n*c.buy)+'원'],['매도 수수료·세금',fmt(m*c.sell)+'원'],['순손익',fmt(net)+'원'],['순수익률',signed(net/paid*100)]])+'<p><small>평균 매입가에 매수 수수료가 이미 포함됐다면 매수 수수료율을 0%로 입력.</small></p>'}
+  const q=v.q1+v.q2+v.q3,paid=(v.p1*v.q1+v.p2*v.q2+v.p3*v.q3)*(1+c.buy);
+  return head+table(['항목','결과'],[['수수료 포함 매수금',price(paid)],['수수료 포함 평균단가',price(paid/q)],['손익분기 매도가',price(paid/q/(1-c.sell))]])}
+function extra(id){const ok=!!$(id+'_out').querySelector('table'),v=valsOf(id,saved),list=ratios();
+  if(EXT[id]){$(id+'_ext').innerHTML=ok?table(['비율',...EXT[id].map(x=>x[0])],list.map(r=>[rl(r),...EXT[id].map(x=>price(x[1](v,r)))])):`<p>${err}</p>`;drawLadder(id)}
+  else if(id==='time'){const a=day(v.a),c=day(v.c),n=(day(v.b)-a)/DAY,at=list.map(r=>c+Math.round(n*r)*DAY);
+    $('time_ext').innerHTML=ok?'<p>날짜는 달력일로 계산. 예상일이 주말이나 휴장일이면 함께 표시.</p>'+table(['비율','기간','예상 날짜'],list.map((r,i)=>[rl(r),Math.round(n*r)+'일',showDate(at[i])]))+notes(cover(c,...at)):`<p>${err}</p>`}
+  else if(id==='period'){const at=list.map(r=>periodT(v,Math.round(v.a*r)));
+    $('period_ext').innerHTML=ok?`<p>${v.unit===1?'일봉: 주말과 휴장일을 모두 제외한 거래일로 계산 (위 표는 주말만 제외).':'주봉·월봉: 위 표와 같은 날짜. 주말이나 휴장일이면 함께 표시.'}</p>`+table(['비율','봉 수','예상 날짜'],list.map((r,i)=>[rl(r),fmt(Math.round(v.a*r)),showDate(at[i])]))+notes(cover(day(v.c),...at)):`<p>${err}</p>`}
+  else if($(id+'_cost'))$(id+'_cost').innerHTML=ok?costTable(id,v):''}
+
+// ---------------------------------------------------------------- integrated price and time symmetry
+const SYM=['mode','basis','a','da','b','db','c','dc','now','tolp','told','view'],EXAMPLE={abc:['100000','60000','80000','50000'],up:['50000','70000','58000','65000']};
+const keep=[...document.querySelectorAll('#tools [data-def]')];
+const symVals=src=>Object.fromEntries(SYM.map(k=>{const el=$('sym_'+k),x=src['sym_'+k]??el.dataset.def;return [k,el.type==='number'?num(x):x]}));
+function symTime(v){const a=day(v.da),b=day(v.db),c=day(v.dc),trd=v.basis==='trd';
+  if(!(b>a&&c>=b)||!['cal','trd'].includes(v.basis))return null;
+  const base=trd?tradeCount(a,b):(b-a)/DAY;if(!(base>=1))return null;
+  return {a,b,c,trd,base,at:r=>{const n=Math.round(base*r);return trd?tradeAdd(c,n):c+n*DAY}}}
+function symCalc(v,today){const up=v.mode==='up',T=symTime(v),t=day(today);
+  if(!['abc','up'].includes(v.mode)||!(up?v.a>0&&v.c>v.a&&v.b>v.c:v.b>0&&v.a>v.b&&v.c>v.b))return {err:up?'1파 시작 저점 < 2파 저점 < 1파 고점 순서로 입력해 줘.':'A파 종료 저점은 시작 고점과 B파 고점보다 낮아야 함.'};
+  if(!T)return {err:'날짜는 ① 시작 → ② 종료 → ③ 다음 시작 순서로 입력해 줘 (1900~9999년, ②와 ③은 같은 날 가능).'};
+  if(!Number.isFinite(t))return {err:'기준일을 입력해 줘.'};
+  if(!(v.tolp>=0&&v.tolp<=20&&Number.isInteger(v.told)&&v.told>=0&&v.told<=60))return {err:'중첩 허용 범위는 가격 0~20%, 날짜 0~60일(정수)로 입력해 줘.'};
+  const len=Math.abs(v.b-v.a),hasNow=v.now>0,moved=up?v.now-v.c:v.c-v.now,started=t>=T.c;
+  const rows=ratios().map(r=>{const p=v.c+(up?1:-1)*len*r,d=T.at(r),valid=Math.round(p)>0,dated=Number.isFinite(d)&&iso(d)!=='유효 범위 밖';
+    return {r,p,d,valid,dated,left:hasNow&&valid?(p/v.now-1)*100:NaN,reached:hasNow&&valid&&(up?v.now>=p:v.now<=p),
+      nearP:hasNow&&valid&&Math.abs(v.now/p-1)*100<=v.tolp+1e-9,nearT:started&&dated&&Math.abs(t-d)/DAY<=v.told}});
+  return {...T,v,up,t,len,hasNow,started,rows,priceProg:hasNow&&moved>=0?moved/len*100:null,beyond:hasNow&&(up?v.now<v.a:v.now>v.a),
+    elapsed:started?{cal:(t-T.c)/DAY,trd:tradeCount(T.c,t)}:null,timeProg:started?(T.trd?tradeCount(T.c,t):(t-T.c)/DAY)/T.base*100:null}}
+let symNow=null;
+function symRender(){const v=symVals(saved),up=v.mode==='up',name=up?['1파 시작 저점','1파 고점','2파 저점 (3파 시작)']:['A파 시작 고점','A파 종료 저점','B파 고점 (C파 시작)'];
+  ['a','b','c'].forEach((k,i)=>{say('sym_l'+k,'①②③'[i]+' '+name[i]);say('sym_ld'+k,'①②③'[i]+' '+name[i]+' 날짜')});
+  $('sym_pic').innerHTML=picture(up?'up':'abc');
+  const S=symNow=symCalc(v,$('sym_today').value);
+  if(S.err){$('sym_out').innerHTML=`<p>${S.err}</p>`;drawSym();return}
+  const unit=S.trd?'거래일':'일',one=S.rows.find(x=>x.r===1),wave=up?'3파':'C파';
+  const info=[['가격 진행률',!S.hasNow?'현재가 입력 필요':S.priceProg===null?`${wave} 진행 전`:pct(S.priceProg)],['기간 진행률',S.started?pct(S.timeProg):'예측 파동 시작 전'],
+    ['기준 파동',`${fmt(S.len)}원 · ${fmt(S.base)}${unit}`],['③부터 경과 기간',S.elapsed?`달력일 ${fmt(S.elapsed.cal)}일 · 거래일 ${fmt(S.elapsed.trd)}일`:'시작 전'],
+    ['100% 목표까지',one.valid?`${price(one.p)} (${S.hasNow?signed(one.left):'현재가 필요'})`:'유효 범위 밖'],['100% 예상 날짜',one.dated?`${showDate(one.d)} · ${dday(one.d,S.t)}`:'유효 범위 밖']];
+  const pHit=S.rows.filter(x=>x.nearP),tHit=S.rows.filter(x=>x.nearT),lab=l=>l.map(x=>rl(x.r)).join(', '),both=S.rows.filter(x=>x.nearP&&x.nearT);
+  const state=both.length?`현재 같은 비율(${lab(both)})의 가격·기간 관찰 구간이 중첩됨.`:pHit.length&&tHit.length?`현재 서로 다른 비율의 관찰 구간이 겹침: 가격 ${lab(pHit)} · 기간 ${lab(tHit)}.`:
+    pHit.length?`현재 가격대칭 구간(${lab(pHit)})에만 있음.`:tHit.length?`현재 기간대칭 구간(${lab(tHit)})에만 있음.`:'현재 허용 범위 안에 있는 가격·기간대칭 구간이 없음.';
+  const zones=S.rows.filter(x=>x.valid&&x.dated);
+  $('sym_out').innerHTML=(S.beyond?`<p class="warn">⚠ 현재가가 ① 시작 가격을 벗어남. 파동 가설 재검토 필요.</p>`:'')+table(['항목','결과'],info)+
+    '<h3>비율별 목표 가격과 예상 날짜</h3><div class="tight one">'+table(['비율','목표 가격','남은 등락률','예상 날짜'],S.rows.map(x=>[rl(x.r),price(x.p),x.valid?signed(x.left)+(x.reached?' <small>(도달)</small>':''):'—',x.dated?`${showDate(x.d)} <small>${dday(x.d,S.t)}</small>`:'유효 범위 밖']))+'</div>'+
+    `<h3>가격대칭·기간대칭 중첩 구간</h3><p id="sym_state"><b>${state}</b></p><p><small>같은 비율의 목표 가격 ±${v.tolp}%와 예상 날짜 ±${v.told}일이 만나는 구간.</small></p><div class="tight">`+
+    (zones.length?table(['비율','가격 구간','날짜 구간'],zones.map(x=>[rl(x.r)+(x.nearP&&x.nearT?' <small>현재</small>':''),`${price(x.p*(1-v.tolp/100))} ~ ${price(x.p*(1+v.tolp/100))}`,`${iso(x.d-v.told*DAY)} ~ ${iso(x.d+v.told*DAY)}`])):'<p>표시할 구간 없음</p>')+'</div>'+
+    notes(S.trd||S.rows.some(x=>x.dated)?cover(S.a,S.t,...S.rows.map(x=>x.d)):[])+`<p><small>${NOTICE}</small></p>`;
+  drawSym()}
+
+// ---------------------------------------------------------------- canvas drawing
+const pal=()=>document.body.classList.contains('light')?{bg:'#ffffff',fg:'#172334',dim:'#526277',line:'#cbd5e1',wave:'#2563eb',key:'#925600',now:'#c81e1e',zone:'rgba(180,83,9,.20)',head:'#17324d'}:
+  {bg:'#1b2636',fg:'#e8eef7',dim:'#a9b9cc',line:'#40516a',wave:'#60a5fa',key:'#ffd477',now:'#ff8a8a',zone:'rgba(255,212,119,.22)',head:'#8bd5ff'};
+const FONT=n=>`${n}px system-ui,"Malgun Gothic",sans-serif`;
+function fit(cv,h){const w=cv.clientWidth;if(!w)return null;const k=Math.min(3,window.devicePixelRatio||1);cv.width=Math.round(w*k);cv.height=Math.round(h*k);cv.style.height=h+'px';const g=cv.getContext('2d');g.setTransform(k,0,0,k,0,0);return {g,w,h}}
+function spread(items,top,bottom,gap){items.sort((a,b)=>a.y-b.y);let last=-Infinity;for(const x of items){x.ly=Math.max(x.y,last+gap,top);last=x.ly}let next=bottom+gap;for(const x of [...items].reverse()){x.ly=Math.min(x.ly,next-gap);next=x.ly}return items}
+function paintSym(g,w,h,S){const c=pal();g.fillStyle=c.bg;g.fillRect(0,0,w,h);g.font=FONT(11);g.textBaseline='middle';
+  const rows=S.rows.filter(x=>x.valid&&(S.v.view==='all'||x.r<=1.618)),dated=rows.filter(x=>x.dated);
+  const labels=rows.map(x=>({x,text:`${rl(x.r)} ${price(x.p)}`})),R=Math.min(w*.42,12+Math.max(60,...labels.map(l=>g.measureText(l.text).width))),L=12,TOP=18,B=h-40;
+  const pts=[[S.a,S.v.a],[S.b,S.v.b],[S.c,S.v.c]],now=S.hasNow&&S.started?[S.t,S.v.now]:null;
+  const xs=[...pts.map(p=>p[0]),...dated.map(x=>x.d),...(now?[now[0]]:[])],ys=[...pts.map(p=>p[1]),...rows.map(x=>x.p),...(now?[now[1]]:[])];
+  const x0=Math.min(...xs),x1=Math.max(...xs),lo=Math.min(...ys),hi=Math.max(...ys),X=t=>L+8+(t-x0)/((x1-x0)||1)*(w-L-R-16),Y=p=>TOP+6+(hi-p)/((hi-lo)||1)*(B-TOP-12);
+  g.strokeStyle=c.line;g.lineWidth=1;g.strokeRect(L,TOP,w-L-R,B-TOP);
+  g.save();g.beginPath();g.rect(L,TOP,w-L-R,B-TOP);g.clip();g.fillStyle=c.zone;
+  for(const x of dated){const l=X(x.d-S.v.told*DAY),r=X(x.d+S.v.told*DAY),t=Y(x.p*(1+S.v.tolp/100)),b=Y(x.p*(1-S.v.tolp/100)),ww=Math.max(5,r-l),hh=Math.max(5,b-t);g.fillRect((l+r-ww)/2,(t+b-hh)/2,ww,hh);g.strokeStyle=c.key;g.lineWidth=1;g.strokeRect((l+r-ww)/2,(t+b-hh)/2,ww,hh)}
+  for(const x of rows){const key=KEY.includes(x.r);g.strokeStyle=key?c.key:c.line;g.lineWidth=key?1.4:1;g.beginPath();g.moveTo(X(S.c),Y(x.p));g.lineTo(w-R,Y(x.p));g.stroke();
+    if(x.dated){g.setLineDash([3,4]);g.beginPath();g.moveTo(X(x.d),TOP);g.lineTo(X(x.d),B);g.stroke();g.setLineDash([])}}
+  g.restore();
+  g.strokeStyle=c.wave;g.lineWidth=2.5;g.lineJoin='round';g.beginPath();pts.forEach((p,i)=>i?g.lineTo(X(p[0]),Y(p[1])):g.moveTo(X(p[0]),Y(p[1])));g.stroke();
+  if(now){g.setLineDash([5,4]);g.strokeStyle=c.now;g.beginPath();g.moveTo(X(S.c),Y(S.v.c));g.lineTo(X(now[0]),Y(now[1]));g.stroke();g.setLineDash([]);g.fillStyle=c.now;g.beginPath();g.arc(X(now[0]),Y(now[1]),4,0,7);g.fill()}
+  const tag=(text,x,y,col)=>{const tw=g.measureText(text).width,tx=Math.max(L+2,Math.min(w-R-tw-4,x-tw/2));g.globalAlpha=.85;g.fillStyle=c.bg;g.fillRect(tx-2,y-7,tw+4,14);g.globalAlpha=1;g.fillStyle=col;g.fillText(text,tx,y)};
+  pts.forEach((p,i)=>{g.fillStyle=c.wave;g.beginPath();g.arc(X(p[0]),Y(p[1]),4,0,7);g.fill();const high=S.up?i===1:i!==1,y=Y(p[1])+(high?-12:12);tag('①②③'[i],X(p[0]),Math.max(TOP+8,Math.min(B-8,y)),c.fg)});
+  if(now)tag('현재',X(now[0]),Math.max(TOP+8,Math.min(B-8,Y(now[1])+(S.up?14:-14))),c.now);
+  spread(labels.map(l=>({...l,y:Y(l.x.p)})),TOP+4,B-4,13).forEach(l=>{g.fillStyle=KEY.includes(l.x.r)?c.key:c.dim;g.fillText(l.text,w-R+8,l.ly,R-10);g.strokeStyle=c.line;g.lineWidth=1;g.beginPath();g.moveTo(w-R,l.y);g.lineTo(w-R+6,l.ly);g.stroke()});
+  const used=[];for(const x of [...dated].sort((a,b)=>(b.r===1)-(a.r===1)||KEY.includes(b.r)-KEY.includes(a.r)||a.r-b.r)){const t=rl(x.r),tw=g.measureText(t).width,tx=Math.max(L,Math.min(w-R-tw,X(x.d)-tw/2));if(used.some(([a,b])=>tx<b+4&&tx+tw>a-4))continue;used.push([tx,tx+tw]);g.fillStyle=KEY.includes(x.r)?c.key:c.dim;g.fillText(t,tx,B+10)}
+  g.fillStyle=c.dim;g.fillText(iso(x0),L,h-10);const end=iso(x1);g.fillText(end,w-R-g.measureText(end).width,h-10);g.fillText('□ 가격·기간 중첩 구간  ┊ 예상 날짜',L,9,w-L-8)}
+function drawSym(){const cv=$('sym_chart');cv.hidden=!symNow||!!symNow.err;if(cv.hidden)return;const f=fit(cv,cv.clientWidth<500?340:400);if(f)paintSym(f.g,f.w,f.h,symNow);
+  cv.setAttribute('aria-label',`${symNow.up?'상승 3파':'ABC 하락'} 가격·기간대칭 차트. `+symNow.rows.filter(x=>KEY.includes(x.r)).map(x=>`${rl(x.r)} ${price(x.p)}`).join(', '))}
+function ladderData(id){if(!EXT[id]||!$(id+'_out').querySelector('table'))return null;const v=valsOf(id,saved),list=ratios();
+  return {groups:EXT[id].map(([name,f])=>({name,rows:list.map(r=>({r,p:f(v,r)})).filter(x=>Number.isFinite(x.p)&&Math.round(x.p)>0)})),marks:[v.a,v.b,v.c].filter(x=>x>0)}}
+function paintLadder(g,w,h,D){const c=pal();g.fillStyle=c.bg;g.fillRect(0,0,w,h);g.font=FONT(11);g.textBaseline='middle';
+  const n=D.groups.length,L=26,cw=(w-L-6)/n,TOP=30,B=h-12;
+  D.groups.forEach((G,k)=>{const x=L+cw*k,all=[...G.rows.map(q=>q.p),...D.marks],lo=Math.min(...all),hi=Math.max(...all),Y=p=>TOP+(hi-p)/((hi-lo)||1)*(B-TOP),bar=Math.max(22,Math.min(120,cw*.3));
+    g.fillStyle=c.head;g.fillText(G.name,x+2,11,cw-8);
+    spread(D.marks.map((p,i)=>({p,i,y:Y(p)})),TOP,B,12).forEach(m=>{g.setLineDash([4,3]);g.strokeStyle=c.wave;g.lineWidth=1.2;g.beginPath();g.moveTo(x,m.y);g.lineTo(x+bar,m.y);g.stroke();g.setLineDash([]);if(!k){g.fillStyle=c.wave;g.fillText('①②③'[m.i],4,m.ly)}});
+    spread(G.rows.map(q=>({...q,y:Y(q.p)})),TOP,B,13).forEach(q=>{const key=KEY.includes(q.r);g.strokeStyle=key?c.key:c.dim;g.lineWidth=key?2:1;g.beginPath();g.moveTo(x,q.y);g.lineTo(x+bar,q.y);g.lineTo(x+bar+8,q.ly);g.stroke();
+      g.fillStyle=key?c.key:c.fg;g.fillText(`${rl(q.r)}  ${price(q.p)}`,x+bar+11,q.ly,cw-bar-16)})})}
+function drawLadder(id){const cv=$(id+'_ladder');if(!cv)return;const D=ladderData(id);cv.hidden=!D;if(!D)return;const f=fit(cv,360);if(f)paintLadder(f.g,f.w,f.h,D)}
+const redraw=()=>{drawSym();for(const id in EXT)drawLadder(id)};
+for(const id in EXT)$(id+'_more').addEventListener('toggle',()=>drawLadder(id));
+let resizing=0;addEventListener('resize',()=>{clearTimeout(resizing);resizing=setTimeout(redraw,120)});
+$('theme').addEventListener('click',redraw);
+
+// ---------------------------------------------------------------- calendar of expected dates
+let month=todayKR().slice(0,7);
+const CALC={sym:['da','db','dc'],time:['a','b','c'],period:['a','unit','c']};
+const given=(src,id)=>CALC[id].some(k=>{const el=$(id+'_'+k),x=src[id+'_'+k];return x!=null&&String(x)!==(el.dataset.def??el.defaultValue)});      // not just the example values
+function events(name,src,list){const out=[],add=(t,what)=>{if(Number.isFinite(t)&&iso(t)!=='유효 범위 밖')out.push({t,name,what})};
+  if(given(src,'sym')){const T=symTime(symVals(src));if(T)for(const r of list)add(T.at(r),'통합 '+rl(r))}
+  if(given(src,'time')){const v=valsOf('time',src),a=day(v.a),b=day(v.b),c=day(v.c);if(b>a&&c>=b)for(const r of list)add(c+Math.round((b-a)/DAY*r)*DAY,'기간대칭 '+rl(r))}
+  if(given(src,'period')){const v=valsOf('period',src);if(Number.isInteger(v.a)&&v.a>0&&v.a<=10000&&[1,2,3].includes(v.unit)&&Number.isFinite(day(v.c)))for(const r of list)add(periodT(v,Math.round(v.a*r)),'봉 수 '+rl(r))}
+  return out}
+function calStocks(){const el=$('cal_stock'),old=el.value;el.replaceChildren();for(const [v,t] of [['*','전체 종목과 현재 입력'],['.','현재 입력만'],...Object.keys(records).map(k=>['s:'+k,k])]){const o=document.createElement('option');o.value=v;o.textContent=t;el.append(o)}el.value=[...el.options].some(o=>o.value===old)?old:'*'}
+function calRender(){const pick=$('cal_stock').value,list=$('cal_ratio').value==='all'?ratios():KEY,today=day(todayKR());let all=[];
+  if(pick==='*'||pick==='.')all=events(($('stock').value.trim()||'이름 없음')+' (현재 입력)',saved,list);
+  for(const k of Object.keys(records))if(pick==='*'||pick==='s:'+k)all.push(...events(k,records[k],list));
+  const first=day(month+'-01'),next=monthAdd(first,1),mine=all.filter(e=>e.t>=first&&e.t<next).sort((a,b)=>a.t-b.t||a.name.localeCompare(b.name)),count=new Map();
+  for(const e of mine)count.set(e.t,(count.get(e.t)||0)+1);
+  say('cal_title',`${month.slice(0,4)}년 ${+month.slice(5)}월`);
+  let html='<table class="cal"><thead><tr>'+[...'일월화수목금토'].map(x=>`<th>${x}</th>`).join('')+'</tr></thead><tbody>',t=first-new Date(first).getUTCDay()*DAY;
+  while(t<next){html+='<tr>';for(let k=0;k<7;k++,t+=DAY){const inside=t>=first&&t<next,n=count.get(t);html+=inside?`<td class="${trades(t)?'':'off'}${planT.has(t)?' plan':''}${t===today?' today':''}${n?' has':''}" title="${iso(t)} ${why(t)}">${new Date(t).getUTCDate()}${planT.has(t)?'<small>?</small>':''}${n?`<b>${n}</b>`:''}</td>`:'<td></td>'}html+='</tr>'}
+  html+='</tbody></table><p><small>숫자 = 예상 변곡일 수 · 흐린 날짜 = 주말·휴장일 · ? = 미확인 휴장 예정일</small></p>';
+  html+=mine.length?'<div class="tight">'+table(['날짜','종목','기준','남은 기간'],mine.slice(0,300).map(e=>[showDate(e.t),esc(e.name),e.what,dday(e.t,today)]))+'</div>'+(mine.length>300?`<p>처음 300건만 표시 (전체 ${fmt(mine.length)}건)</p>`:''):'<p>이 달에는 예상 변곡일이 없음. 날짜를 예시값 그대로 둔 계산은 표시하지 않음.</p>';
+  $('cal_out').innerHTML=html+notes(cover(first,next-DAY))+`<p><small>${NOTICE}</small></p>`}
+const moveMonth=n=>{const t=monthAdd(day(month+'-01'),n);if(t>=day('1900-01-01')&&t<=day('9999-12-01')){month=iso(t).slice(0,7);calRender()}};
+$('cal_prev').onclick=()=>moveMonth(-1);$('cal_next').onclick=()=>moveMonth(1);$('cal_today').onclick=()=>{month=todayKR().slice(0,7);calRender()};
+$('cal_stock').onchange=$('cal_ratio').onchange=calRender;$('stock').addEventListener('input',calRender);
+
+// ---------------------------------------------------------------- trading-day calculator
+function tradeRender(){const v=k=>saved['trade_'+k]??$('trade_'+k).dataset.def,a=day(v('a')),b=day(v('b')),n=num(v('n')),rows=[],used=[a];
+  if(!Number.isFinite(a)){$('trade_out').innerHTML='<p>시작일을 입력해 줘.</p>';return}
+  if(why(a))rows.push(['시작일',`${iso(a)} (${why(a)})`]);
+  if(Number.isInteger(n)&&n>0&&n<=10000){const t=tradeAdd(a,n);used.push(t);rows.push([`시작일 다음 날부터 ${fmt(n)}거래일째`,showDate(t)])}else rows.push(['거래일 더하기','1~10,000 정수로 입력']);
+  if(b>=a){const c=tradeCount(a,b);used.push(b);rows.push(['달력일 차이',fmt((b-a)/DAY)+'일'],['거래일 수 (시작일 제외·종료일 포함)',Number.isFinite(c)?fmt(c)+'일':'기간이 너무 김'])}else rows.push(['기간 계산','종료일은 시작일과 같거나 뒤여야 함']);
+  $('trade_out').innerHTML=table(['항목','결과'],rows)+notes(cover(...used))}
+$('trade_list').innerHTML=`<p><b>확인됨</b> (${KNOWN_FROM} ~ ${KNOWN_TO}, 실제 거래일 기준, 주말 제외)</p>`+Object.entries(CLOSED).map(([y,s])=>`<p><b>${y}년</b> ${s.split(' ').map(d=>+d.slice(0,2)+'/'+ +d.slice(2)).join(' · ')}</p>`).join('')+
+  `<p class="warn"><b>미확인 예정일</b> (거래소 공지를 확인하지 못함. 임시공휴일·선거일 등으로 바뀔 수 있음)</p>`+table(['날짜','예상 사유'],PLAN.map(([d,n])=>[d,n]))+`<p>${PLAN_TO} 이후와 ${KNOWN_FROM} 이전은 휴장일 자료가 없어 주말만 확인.</p>`;
+
+// ---------------------------------------------------------------- PNG and JSON files (made in the browser, saved on this device)
+function download(name,blob){const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;a.hidden=true;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),30000)}
+const fileName=s=>s.replace(/[\\/:*?"<>|\x00-\x1f]/g,'_').replace(/^[.\s]+|[.\s]+$/g,'').slice(0,40);
+function wrap(g,text,max){const out=[];for(const line of String(text).split('\n')){let cur='';for(const word of line.split(/(?<=\s)/)){if(g.measureText(cur+word).width<=max){cur+=word;continue}if(cur.trim())out.push(cur.trimEnd());cur='';for(const ch of word){if(cur&&g.measureText(cur+ch).width>max){out.push(cur);cur=''}cur+=ch}}out.push(cur.trimEnd())}return out}
+function paintDoc(g,W,id,draw){const c=pal(),M=48,IN=W-2*M;let y=M;g.textBaseline='top';
+  const text=(s,size,col,bold)=>{g.font=(bold?'bold ':'')+FONT(size);for(const l of wrap(g,s,IN)){if(draw){g.fillStyle=col;g.fillText(l,M,y)}y+=size*1.5}};
+  const grid=(rows,head)=>{const n=Math.max(...rows.map(r=>r.length)),cw=IN/n;rows.forEach((r,i)=>{const top=head&&i===0,key=!top&&/^(100|161\.8)%/.test(r[0]);g.font=(top||key?'bold ':'')+FONT(25);const cells=r.map(x=>wrap(g,x,cw-14)),hh=Math.max(...cells.map(x=>x.length))*34+18;
+    if(draw){g.fillStyle=top?c.head:key?c.key:c.fg;cells.forEach((ls,k)=>ls.forEach((l,j)=>g.fillText(l,k?M+cw*(k+1)-g.measureText(l).width-4:M+4,y+9+j*34)));g.fillStyle=c.line;g.fillRect(M,y+hh-1,IN,1)}y+=hh});y+=16};
+  const sec=$(id),stock=$('stock').value.trim();
+  text('ONE WAVE PRO V2.2',26,c.dim,true);text(sec.querySelector('h2').textContent,42,c.head,true);text(`${stock?'종목: '+stock+' · ':''}저장일 ${todayKR()}`,26,c.fg);y+=14;
+  const inputs=[...sec.querySelectorAll('.fields label')].map(l=>{const e=l.querySelector('input,select');return e&&[l.textContent.replace(e.textContent,'').trim(),e.tagName==='SELECT'?e.selectedOptions[0]?.textContent||'—':e.type==='number'&&e.value!==''&&Math.abs(+e.value)>=1000?Number(e.value).toLocaleString('ko-KR'):e.value||'—']}).filter(Boolean);
+  text('입력값',30,c.head,true);grid(inputs);
+  const chart=id==='sym'?h=>{g.save();g.translate(M,y);g.scale(2,2);if(draw)paintSym(g,IN/2,h/2,symNow);g.restore()}:ladderData(id)?h=>{g.save();g.translate(M,y);g.scale(2,2);if(draw)paintLadder(g,IN/2,h/2,ladderData(id));g.restore()}:null;
+  if(chart){chart(760);y+=784;g.textBaseline='top'}
+  text('결과',30,c.head,true);
+  const clean=s=>s.replace(/\s+/g,' ').trim(),block=root=>{for(const e of root.children){if(e.tagName==='TABLE')grid([...e.rows].map(r=>[...r.cells].map(x=>clean(x.textContent))),true);else if(e.tagName==='DIV')block(e);else if(clean(e.textContent)!==NOTICE){text(clean(e.textContent),e.tagName==='H3'?29:25,e.classList.contains('warn')?c.key:e.tagName==='H3'?c.head:c.fg,e.tagName==='H3');y+=8}}};
+  block($(id+'_out'));if($(id+'_cost')?.querySelector('table'))block($(id+'_cost'));
+  y+=10;text(NOTICE+' 투자 판단과 결과의 책임은 사용자에게 있음.',22,c.dim);return Math.ceil(y+M)}
+function savePng(id){if(!$(id+'_out').querySelector('table'))return alert('올바른 값을 입력한 뒤 저장해 줘.');
+  const cv=document.createElement('canvas'),W=1080;cv.width=W;cv.height=10;const H=paintDoc(cv.getContext('2d'),W,id,false);cv.height=H;const g=cv.getContext('2d');g.fillStyle=pal().bg;g.fillRect(0,0,W,H);paintDoc(g,W,id,true);
+  cv.toBlob(b=>{if(!b)return alert('이미지를 만들지 못함');download(`ONE-WAVE-PRO_${fileName($('stock').value.trim())||'분석'}_${id}_${todayKR()}.png`,b)},'image/png')}
+for(const b of document.querySelectorAll('[data-png]'))b.onclick=()=>savePng(b.dataset.png);
+
+const MAX_FILE=5e6,MAX_STOCKS=2000;
+$('backup_save').onclick=()=>{read();refresh();const n=Object.keys(records).length;if(!n)return say('backup_out','저장된 종목이 없음.');
+  download(`one-wave-pro-backup-${todayKR()}.json`,new Blob([JSON.stringify({app:'ONE WAVE PRO',format:1,version:VERSION,exportedAt:new Date().toISOString(),records},null,1)],{type:'application/json'}));say('backup_out',`${fmt(n)}개 종목의 백업 파일을 만듦.`)};
+function parseBackup(text){const d=JSON.parse(text);if(obj(d)!==d||d.app!=='ONE WAVE PRO'||d.format!==1||obj(d.records)!==d.records)throw Error('format');
+  const good=Object.create(null);let skipped=0;for(const [k,r] of Object.entries(d.records)){const name=k.trim(),rec={};
+    if(obj(r)===r)for(const [f,x] of Object.entries(r))if(/^[a-z]{2,8}_[a-z0-9]{1,8}$/.test(f)&&(typeof x==='string'&&x.length<=40||typeof x==='number'&&Number.isFinite(x)))rec[f]=String(x);
+    if(!name||name.length>100||!Object.keys(rec).length||Object.hasOwn(good,name)||Object.keys(good).length>=MAX_STOCKS)skipped++;else good[name]=rec}
+  return {good,skipped}}
+const flat=r=>JSON.stringify(Object.entries(r).map(([k,v])=>[k,String(v)]).sort());
+$('backup_file').onchange=async e=>{const f=e.target.files[0];if(!f)return;let got;
+  try{if(f.size>MAX_FILE)throw Error('size');got=parseBackup(await f.text())}catch(x){say('backup_out',x.message==='size'?'파일이 너무 큼 (최대 5MB). 기존 기록은 그대로임.':'ONE WAVE PRO 백업 파일이 아니거나 손상됨. 기존 기록은 그대로임.');e.target.value='';return}
+  e.target.value='';read();refresh();const names=Object.keys(got.good),dup=names.filter(k=>Object.hasOwn(records,k)&&flat(records[k])!==flat(got.good[k]));
+  const over=dup.length>0&&confirm(`내용이 다른 중복 종목 ${dup.length}개: ${dup.slice(0,8).join(', ')}${dup.length>8?' …':''}\n\n[확인] 백업 내용으로 덮어쓰기\n[취소] 기존 기록을 유지하고 새 종목만 추가`);
+  read();let added=0,changed=0;const ok=new Set(dup);for(const k of names){if(!Object.hasOwn(records,k)){records[k]=got.good[k];added++}else if(over&&ok.has(k)){records[k]=got.good[k];changed++}}
+  if(!store('복원 실패: 브라우저 저장 공간을 확인해 줘. 기존 기록은 그대로임.')){say('backup_out','복원하지 못함. 기존 기록은 그대로임.');return}
+  refresh();say('backup_out',`복원 완료: 추가 ${added}개 · 덮어쓰기 ${changed}개 · 기존 유지 ${names.length-added-changed}개${got.skipped?` · 잘못된 기록 제외 ${got.skipped}개`:''}`)};
+
+// ---------------------------------------------------------------- start
+const TOOL={sym:['ABC 하락의 C파 또는 상승 3파를 가격과 기간으로 함께 관찰','파동 종류를 고르고 그림의 ①②③ 가격과 날짜를 입력. 현재가는 선택. 기준일은 열 때마다 한국 날짜로 채워지며, 불러온 기록에도 오늘 날짜를 사용.','100,000원(3/3) → 60,000원(6/30) → 80,000원(8/31), 현재가 50,000원: 가격 진행률 75%, 100% 목표 40,000원(-20%), 달력일 100% 날짜는 2026-12-28.','중첩 구간은 같은 비율의 가격 범위와 날짜 범위가 만나는 관찰 구간. 변곡이나 도달 가능성을 뜻하지 않음.'],
+  cal:['저장한 여러 종목의 예상 변곡일을 달력에서 함께 확인','종목과 비율을 고르고 ◀ ▶로 이동. 통합 계산기, 기간대칭, 봉 수 기간대칭의 날짜를 표시.','날짜를 직접 바꾼 뒤 종목을 저장하면 표시됨. 같은 날의 예상 변곡일 수도 표시.','예시값 그대로 둔 계산은 제외. 봉 수의 일봉은 휴장일을 반영한 거래일 기준. 예상일은 관찰 후보.'],
+  trade:['주말과 휴장일을 뺀 거래일 계산','시작일과 더할 거래일 수를 입력. 종료일을 입력하면 두 날짜 사이의 거래일 수도 계산.','2026-09-01에서 20거래일 뒤는 2026-10-01 (9/24·25 추석 휴장 제외).',`확인된 휴장일은 ${KNOWN_FROM}~${KNOWN_TO}. 이후 날짜는 미확인 예정일이므로 거래 전 거래소 공지를 확인.`],
+  set:['나만의 비율과 거래 비용을 계산에 반영','비율은 쉼표로 구분(0 초과~1000%, 최대 10개). 수수료·세금율은 본인 증권사와 현재 세법을 확인해 직접 입력.','88.6, 113을 입력하면 통합 계산기와 각 파동 계산기의 전체 비율 표에 추가됨.','설정은 이 브라우저의 모든 종목에 적용되며 종목 기록과 백업에는 들어가지 않음. 원 단위 절사, 최소 수수료, 유관기관 비용은 반영하지 않음.'],
+  backup:['다른 기기로 종목 기록을 옮기거나 보관','JSON 백업 저장으로 파일을 만들고, 다른 브라우저에서 JSON 백업 복원으로 그 파일을 선택.','중복 종목의 내용이 다르면 [확인]은 덮어쓰기, [취소]는 기존 기록 유지. 새 종목은 어느 쪽이든 추가됨.','파일에는 종목명과 입력값이 암호화 없이 들어 있으므로 공개된 곳에 올리지 말 것. 설정과 화면 테마는 포함되지 않음.']};
+for(const [id,g] of Object.entries(TOOL))$(id+'_help').outerHTML=`<details class="help"><summary>사용법 · 입력 예시 보기</summary><p><b>언제 사용?</b> ${g[0]}</p>${id==='sym'?'<div id="sym_pic"></div>':''}<p><b>입력 방법</b> ${g[1]}</p><p><b>계산 예시</b> ${g[2]}</p><p><b>주의</b> ${g[3]}</p></details>`;
+$('nav').insertAdjacentHTML('afterbegin',[...document.querySelectorAll('#tools section')].map(s=>`<a href="#${s.id}">${s.querySelector('h2').textContent}</a>`).join(''));
+const saveInputs=()=>{try{localStorage.setItem('wavePro2',JSON.stringify(saved))}catch(e){}};
+function toolUpdate(el){if(el){saved[el.id]=el.value;saveInputs()}symRender();tradeRender();calRender()}
+for(const el of keep){const x=saved[el.id];el.value=typeof x==='string'?x:el.dataset.def;if(el.tagName==='SELECT'&&!el.value)el.value=el.dataset.def;saved[el.id]=el.value;el.addEventListener('input',()=>toolUpdate(el))}
+$('sym_mode').addEventListener('change',()=>{const m=$('sym_mode').value,old=EXAMPLE[m==='up'?'abc':'up'],ids=['sym_a','sym_b','sym_c','sym_now'];if(ids.every((i,k)=>$(i).value===old[k])){ids.forEach((i,k)=>{$(i).value=EXAMPLE[m][k];saved[i]=EXAMPLE[m][k]})}toolUpdate($('sym_mode'))});
+const setToday=()=>{$('sym_today').value=todayKR()};
+$('sym_today').addEventListener('input',symRender);$('sym_reset').onclick=()=>{setToday();symRender()};
+let seenDay=todayKR();document.addEventListener('visibilitychange',()=>{const d=todayKR();if(!document.hidden&&d!==seenDay){if($('sym_today').value===seenDay)setToday();seenDay=d;symRender();calRender()}});      // left open overnight
+readSettings();
+const SETTING={custom:'set_custom',buy:'set_buy',sell:'set_sell',tax:'set_tax'};
+const showSettings=()=>{for(const k in SETTING)$(SETTING[k]).value=settings[k]};
+function settingsChanged(){const c=customRatios(),k=costs();$('set_out').innerHTML=`<p>적용 비율: ${ratios().map(rl).join(', ')}</p>`+(c.bad.length?`<p class="warn">제외한 값: ${esc(c.bad.join(', '))} (0 초과~1000%, 최대 10개)</p>`:'')+(k?'':'<p class="warn">수수료·세금율은 각각 0~30%로 입력해 줘.</p>');
+  for(const [id] of specs)extra(id);toolUpdate()}
+for(const k in SETTING)$(SETTING[k]).addEventListener('input',e=>{settings[k]=e.target.value.slice(0,200);try{localStorage.setItem('waveSettings2',JSON.stringify(settings))}catch(x){}settingsChanged()});
+addEventListener('storage',e=>{if(e.key==='waveSettings2'||e.key===null){readSettings();showSettings();settingsChanged()}});
+setToday();showSettings();calStocks();settingsChanged();saveInputs();
+later=id=>{extra(id);if(id==='time'||id==='period')calRender()};onRecords=()=>{calStocks();calRender()};
+
+// ---------------------------------------------------------------- home-screen app, offline use
+if('serviceWorker' in navigator&&window.isSecureContext&&/^https?:$/.test(location.protocol))navigator.serviceWorker.register('./sw.js').catch(()=>{});
+let installer=null;addEventListener('beforeinstallprompt',e=>{e.preventDefault();installer=e;$('install').hidden=false});
+$('install').onclick=async()=>{if(!installer)return;$('install').hidden=true;installer.prompt();await installer.userChoice.catch(()=>{});installer=null};
+addEventListener('appinstalled',()=>{$('install').hidden=true});
 </script></html>
