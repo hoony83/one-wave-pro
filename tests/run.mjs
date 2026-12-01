@@ -1,10 +1,11 @@
+// Tests of the public edition without PWA. The 2,346 checks of the last release with PWA are kept unchanged: node tests/preserved.mjs
 // ONE WAVE PRO browser test: a real headless Edge / Chrome, no packages (Node 22+).
 //   node tests/run.mjs                      tests ../index.html through a temporary local server
 //   node tests/run.mjs --file other.html    tests another file
 //   node tests/run.mjs --url https://...    tests a published page
 //   add --only TEXT to run only the groups with that text in their name
 //   add --shots DIR to keep screenshots. Every expected value is worked out here, not with the page's own code.
-import { spawn } from 'node:child_process';
+import { execFileSync, spawn } from 'node:child_process';
 import { createServer } from 'node:http';
 import fs from 'node:fs';
 import os from 'node:os';
@@ -20,13 +21,16 @@ const browser = [process.env.BROWSER_EXE, 'C:/Program Files (x86)/Microsoft/Edge
   'C:/Program Files/Google/Chrome/Application/chrome.exe', '/usr/bin/google-chrome', '/usr/bin/chromium'].find((p) => p && fs.existsSync(p));
 if (!browser) throw new Error('no Edge or Chrome found (set BROWSER_EXE)');
 
-let server = null, url = arg('url');
+let server = null, url = arg('url'), old = null;                       // old: serves the last release that had the offline copy
+const gone = new Set(['manifest.webmanifest']);
 if (!url) {
   server = createServer((q, s) => {
     const name = q.url.split('?')[0].slice(1) || 'index.html';
+    if (name === 'another-app/sw.js') { s.writeHead(200, { 'Content-Type': 'text/javascript' }).end('/* another app on the same address */'); return; }
     const type = { 'index.html': 'text/html; charset=utf-8', 'sw.js': 'text/javascript', 'manifest.webmanifest': 'application/manifest+json', 'icon-192.png': 'image/png', 'icon-512.png': 'image/png',
       'og-image.png': 'image/png', 'robots.txt': 'text/plain; charset=utf-8', 'sitemap.xml': 'application/xml', 'googleb5b79d93d2272940.html': 'text/html; charset=utf-8' }[name];
-    if (!type) { s.writeHead(404).end(); return; }
+    if (!type || (gone.has(name) && !old)) { s.writeHead(404).end(); return; }
+    if (old) { s.writeHead(200, { 'Content-Type': type, 'Cache-Control': 'no-store' }).end(old(name)); return; }
     s.writeHead(200, { 'Content-Type': type, 'Cache-Control': 'no-store' }).end(fs.readFileSync(name === 'index.html' ? file : path.join(path.dirname(file), name)));
   });
   await new Promise((r) => server.listen(0, '127.0.0.1', r));
@@ -619,44 +623,77 @@ await group('V2.2 pictures, guide, wording, screens', async () => {
   await T.call('Emulation.clearDeviceMetricsOverride');
 });
 
-await group('V2.2 home-screen app and offline use', async () => {
-  const mine = (await T.call('Target.getTargetInfo')).targetInfo.targetId;          // other test tabs would keep the old offline helper alive
-  for (const t of await (await fetch(`http://127.0.0.1:${port}/json/list`)).json()) if (t.type === 'page' && t.id !== mine) await fetch(`http://127.0.0.1:${port}/json/close/${t.id}`);
-  await T.open();
-  await T.js('navigator.serviceWorker.ready.then(() => true)');
-  for (let k = 0; k < 50 && !(await T.js('!!navigator.serviceWorker.controller')); k++) await sleep(100);
-  ok(await T.js('navigator.serviceWorker.controller.scriptURL === new URL("./sw.js", location.href.split("#")[0]).href && navigator.serviceWorker.controller.state !== "redundant"'), 'the offline helper controls the page');
+// ---------------------------------------------------------------- 2.2.2: the public page has no PWA. Old devices are cleaned; saved stocks stay.
+const web0 = good + bad;
+await group('no PWA: nothing to install, no offline copy', async () => {
+  await fresh(); await sleep(500);
+  const raw = await (await fetch(url)).text(), all = await textOf('main');
+  ok(!/rel="manifest"|apple-touch-icon|apple-mobile-web-app|beforeinstallprompt|appinstalled|serviceWorker\.register|id="install"/.test(raw), 'no manifest, install button, install events or registration in the source');
+  ok(await T.js("!document.getElementById('install') && ![...document.querySelectorAll('button')].some((b) => /설치/.test(b.textContent))"), 'no install button on the page');
+  ok(!/홈 화면에 설치|홈 화면에 추가|앱 설치\.|인터넷 없이도/.test(all), 'no install or offline instructions');
+  ok(/앱을 지우기 전에/.test(all) && /JSON 백업/.test(all), 'users of the old app are told to back up first');
+  ok((await fetch(new URL('manifest.webmanifest', url))).status === 404, 'the manifest file is gone');
+  const sw = await fetch(new URL('sw.js', url)), code = await sw.text();
+  ok(sw.status === 200 && /javascript/.test(sw.headers.get('content-type')) && /registration\.unregister\(\)/.test(code) && !/addEventListener\('fetch'|localStorage\.|indexedDB|clients\.claim|navigate\(/.test(code), 'sw.js stays and only removes itself');
   const man = await T.call('Page.getAppManifest');
-  ok(!man.errors.length && JSON.parse(man.data).start_url === './' && JSON.parse(man.data).display === 'standalone', 'the manifest is valid', JSON.stringify(man.errors));
-  const inst = await T.call('Page.getInstallabilityErrors').catch(() => ({ installabilityErrors: [] }));
-  ok(!inst.installabilityErrors.length, 'the browser sees an installable app', JSON.stringify(inst.installabilityErrors));
-  for (const [f, n] of [['icon-192.png', 192], ['icon-512.png', 512]]) { const b = Buffer.from(await (await fetch(new URL(f, url))).arrayBuffer()); ok(b.toString('latin1', 1, 4) === 'PNG' && b.readUInt32BE(16) === n && b.readUInt32BE(20) === n, f); }
-  // an old cache of ours goes, another app's cache on the same address stays
-  await T.js("(async () => { for (const n of ['one-wave-pro-0.0.1', 'some-other-app']) await (await caches.open(n)).put('/x', new Response('x')); for (const r of await navigator.serviceWorker.getRegistrations()) await r.unregister(); })()");
-  await T.open('about:blank').catch(() => {}); await T.open(); await T.js('navigator.serviceWorker.ready.then(() => true)'); await sleep(800);
-  const names = await T.js('caches.keys()');
-  ok(names.includes('some-other-app') && !names.includes('one-wave-pro-0.0.1') && names.filter((n) => n.startsWith('one-wave-pro-')).length === 1, 'only our own old cache is removed', names.join());
+  ok(!man.data, 'the browser finds no manifest');
+  ok(same(await T.js("(async () => [(await navigator.serviceWorker.getRegistrations()).length, (await caches.keys()).length])()"), [0, 0]), 'no offline helper and no cache');
+  // the retiring helper alone, as a device would load it: own caches go, others stay
+  await T.js("document.getElementById('stock').value = '기록유지'; document.getElementById('save').click()");
+  const before = await T.js('JSON.stringify(Object.entries(localStorage).sort())');
+  await T.js("(async () => { for (const n of ['one-wave-pro-2.2.1', 'one-wave-pro-old', 'some-other-app']) await (await caches.open(n)).put('/x', new Response('x')); await navigator.serviceWorker.register('./sw.js'); })()");
+  let left = null;
+  for (let k = 0; k < 60; k++) { left = await T.js("(async () => [(await navigator.serviceWorker.getRegistrations()).length, await caches.keys()])()"); if (same(left, [0, ['some-other-app']])) break; await sleep(100); }
+  ok(same(left, [0, ['some-other-app']]), 'the old helper address removes itself and only our caches', JSON.stringify(left));
+  // the page alone does the same
+  await T.js("(async () => { await (await caches.open('one-wave-pro-2.2.1')).put('/x', new Response('x')); })()");
+  await T.reload(); await sleep(500);
+  ok(same(await T.js('caches.keys()'), ['some-other-app']), 'the page removes only our caches');
+  ok((await T.js('JSON.stringify(Object.entries(localStorage).sort())')) === before && before.includes('기록유지'), 'the saved data is unchanged, byte for byte');
   await T.js("caches.delete('some-other-app')");
-  await T.js("document.getElementById('stock').value = '오프라인'; document.getElementById('save').click()");
-  // no network at all: for the page and for its offline helper
-  const list = await (await fetch(`http://127.0.0.1:${port}/json/list`)).json(), sws = [];
-  for (const t of list.filter((x) => x.type === 'service_worker')) { const w = new WebSocket(t.webSocketDebuggerUrl); await new Promise((r) => { w.onopen = r; }); sws.push(w);
-    for (const [id, method, params] of [[1, 'Network.enable', {}], [2, 'Network.emulateNetworkConditions', { offline: true, latency: 0, downloadThroughput: -1, uploadThroughput: -1 }]]) { const done = new Promise((r) => { w.onmessage = (m2) => JSON.parse(m2.data).id === id && r(); }); w.send(JSON.stringify({ id, method, params })); await done; } }
-  ok(sws.length > 0, 'the offline helper was found for the test');
-  await T.call('Network.emulateNetworkConditions', { offline: true, latency: 0, downloadThroughput: -1, uploadThroughput: -1 });
-  if (server) { server.closeAllConnections(); await new Promise((r) => server.close(r)); }
-  for (const u of [url, url + 'index.html', url + '?from=blog']) {
-    await T.call('Page.navigate', { url: 'about:blank' }); await sleep(200);
-    await T.open(u).catch(() => {});
-    ok(await T.js("document.title === '" + TITLE + "' && document.querySelectorAll('section').length === 17").catch(() => false), 'opens without a network: ' + u.replace(url, './'));
-  }
-  ok((await T.calc('abc', { a: 100000, b: 60000, c: 80000, now: 40000 })).text.includes('100%40,000원') && (await tables('sym_out')).length === 3, 'it calculates offline');
-  ok(await T.js("[...document.getElementById('records').options].some((o) => o.value === '오프라인')"), 'the records are there offline');
-  await T.js("document.querySelector('#nav a[href=\"#cal\"]').click()"); ok((await textOf('#cal_title')).includes('년'), 'the calendar works offline');
-  await T.call('Network.emulateNetworkConditions', { offline: false, latency: 0, downloadThroughput: -1, uploadThroughput: -1 });
-  for (const w of sws) w.close();
-  for (let k = requests.length; k--;) if (requests[k] === url + '?from=blog') requests.splice(k, 1);      // a blog link opened by this test, not by the page
 });
+if (server) await group('no PWA: a device that used the old release', async () => {
+  const keep = (n) => execFileSync('git', ['show', 'v2.2.1-pwa:' + n], { cwd: path.join(here, '..'), maxBuffer: 1e8 });
+  const mine = (await T.call('Target.getTargetInfo')).targetInfo.targetId;
+  for (const t of await (await fetch(`http://127.0.0.1:${port}/json/list`)).json()) if (t.type === 'page' && t.id !== mine) await fetch(`http://127.0.0.1:${port}/json/close/${t.id}`);
+  const state = () => T.js("(async () => [(await navigator.serviceWorker.getRegistrations()).map((r) => new URL(r.scope).pathname).sort(), (await caches.keys()).sort()])()");
+  const saved = () => T.js('JSON.stringify(Object.entries(localStorage).sort())');
+  for (const how of ['normal visit', 'slow network: the old copy opens first']) {
+    old = keep; await T.call('Page.navigate', { url: 'about:blank' }); await sleep(200); await T.open(); await fresh();
+    await T.js('navigator.serviceWorker.ready.then(() => true)');
+    for (let k = 0; k < 50 && !(await T.js('!!navigator.serviceWorker.controller')); k++) await sleep(100);
+    await T.js("caches.open('some-other-app').then(() => true)");
+    await T.js("navigator.serviceWorker.register('./another-app/sw.js').then(() => true)"); await sleep(600);
+    ok(same(await state(), [['/', '/another-app/'], ['one-wave-pro-2.2.1', 'some-other-app']]), how + ': the old release is installed', JSON.stringify(await state()));
+    for (const n of ['가나다', 'Old App 1']) await T.js(`document.getElementById('stock').value = '${n}'; document.getElementById('save').click()`);
+    await T.js("document.getElementById('set_custom').value = '88.6'; document.getElementById('set_custom').dispatchEvent(new Event('input', { bubbles: true })); document.getElementById('theme').click()");
+    const before = await saved();
+    ok(['waveRecords2', 'wavePro2', 'waveTheme', '가나다', 'Old App 1'].every((x) => before.includes(x)), how + ': stocks, inputs and theme are saved');
+
+    if (how === 'normal visit') old = null;
+    else {                                                                   // the page comes from the old copy; only sw.js is new
+      const fs2 = fs.readFileSync(path.join(path.dirname(file), 'sw.js'));
+      old = (n) => (n === 'sw.js' ? fs2 : keep(n));
+      await T.js("navigator.serviceWorker.getRegistration('./').then((r) => r.update()).then(() => true, () => true)");
+    }
+    await T.call('Page.navigate', { url: 'about:blank' }); await sleep(500);
+    if (how !== 'normal visit') { old = null; }
+    await T.open(); await sleep(1500); await T.reload(); await sleep(1500);
+    const now = await state();
+    ok(!now[0].includes('/') && now[0].includes('/another-app/') && !now[1].some((k) => k.startsWith('one-wave-pro-')) && now[1].includes('some-other-app'), how + ': our helper and caches are gone, another app\'s cache stays', JSON.stringify(now));
+    ok((await saved()) === before, how + ': everything saved is unchanged, byte for byte');
+    ok(await T.js("!document.getElementById('install') && [...document.getElementById('records').options].some((o) => o.value === '가나다') && !navigator.serviceWorker.controller"), how + ': the new page shows the old stocks');
+    ok((await T.calc('abc', { a: 100000, b: 60000, c: 80000, now: 40000 })).text.includes('100%40,000원'), how + ': it calculates');
+    await T.call('Network.emulateNetworkConditions', { offline: true, latency: 0, downloadThroughput: -1, uploadThroughput: -1 });
+    await T.call('Page.navigate', { url }); await sleep(1200);
+    ok(await T.js("!document.getElementById('root')").catch(() => true), how + ': it no longer opens without a network');
+    await T.call('Network.emulateNetworkConditions', { offline: false, latency: 0, downloadThroughput: -1, uploadThroughput: -1 });
+    await T.open(); ok((await saved()).includes('Old App 1'), how + ': the stocks are still there when online again');
+    await T.js("(async () => { for (const r of await navigator.serviceWorker.getRegistrations()) await r.unregister(); for (const k of await caches.keys()) await caches.delete(k); })()");
+  }
+  old = null; await fresh();
+});
+const web = good + bad - web0;
 
 await group('V2.2 data cannot leave the page (browser rule)', async () => {
   const e0 = requests.length;
@@ -665,7 +702,7 @@ await group('V2.2 data cannot leave the page (browser rule)', async () => {
   ok(r.every((x) => x === 'blocked'), 'fetch, images and XHR are blocked by the page rule', r.join());
   requests.length = e0;                                                     // these three were the test's own blocked attempts
 });
-const v22 = good + bad - legacy;
+const v22 = good + bad - legacy - web;
 
 // ---------------------------------------------------------------- new in V2.2.1: search and link previews. Read from the page's source, as a crawler does.
 if (server && !server.listening) await new Promise((r) => server.listen(Number(new URL(url).port), '127.0.0.1', r));      // the offline test had closed it
@@ -694,7 +731,7 @@ await group('V2.2.1 search and link previews', async () => {
   const rob = await (await fetch(new URL('robots.txt', url))).text();
   ok(/^User-agent: \*$/m.test(rob) && /^Allow: \/$/m.test(rob) && !/^Disallow:/m.test(rob) && rob.includes('Sitemap: ' + PAGE + 'sitemap.xml'), 'robots.txt blocks nothing and names the sitemap');
 });
-const v221 = good + bad - legacy - v22;
+const v221 = good + bad - legacy - v22 - web;
 
 // ---------------------------------------------------------------- the owner's Google verification must survive every update
 await group('search registration', async () => {
@@ -710,7 +747,7 @@ await group('search registration', async () => {
   const gf = await fetch(new URL('googleb5b79d93d2272940.html', url), { redirect: 'manual' }), body = await gf.text();
   ok(gf.status === 200 && body.trimEnd() === 'google-site-verification: googleb5b79d93d2272940.html', 'the Google verification file is served unchanged', gf.status + ' ' + body.slice(0, 80));
 });
-const reg = good + bad - legacy - v22 - v221;
+const reg = good + bad - legacy - v22 - v221 - web;
 
 await group('no data leaves the page', async () => {
   const other = [...new Set(requests.filter((u) => !u.startsWith(origin + '/') && !u.startsWith('data:') && u !== 'about:blank'))];
@@ -726,5 +763,5 @@ server?.close();
 await sleep(800);
 try { fs.rmSync(profile, { recursive: true, force: true, maxRetries: 5, retryDelay: 300 }); } catch { /* the browser may still be closing */ }
 if (problems.length) console.log('\nProblems:\n' + problems.slice(0, 45).map((p) => ' - ' + p).join('\n') + (problems.length > 45 ? `\n   ... and ${problems.length - 45} more` : ''));
-console.log(`\n${bad ? 'FAILED' : 'ALL PASSED'}: ${good} checks ok, ${bad} failed | V2.1 checks: ${good + bad - v22 - v221 - reg}, V2.2: ${v22}, new in V2.2.1: ${v221}, search registration: ${reg} (${url.startsWith('http://127') ? path.basename(file) : url})`);
+console.log(`\n${bad ? 'FAILED' : 'ALL PASSED'}: ${good} checks ok, ${bad} failed | V2.1 checks: ${good + bad - v22 - v221 - reg - web}, V2.2: ${v22}, new in V2.2.1: ${v221}, search registration: ${reg}, no PWA: ${web} (${url.startsWith('http://127') ? path.basename(file) : url})`);
 process.exit(bad ? 1 : 0);
