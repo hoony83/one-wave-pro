@@ -51,6 +51,8 @@
 | `tests/run.mjs` | 자동 테스트(Node.js 22 이상, Edge 또는 Chrome 필요) |
 | `tests/make-icons.mjs`, `tests/og-image.html` | 아이콘 생성(Node.js 22.2 이상), 공유 이미지 원본 |
 
+`index.html`의 `google-site-verification` 태그는 구글 서치콘솔 소유확인용이므로 **지우지 마세요.** 태그가 없거나 바뀌면 자동 테스트가 실패합니다. 네이버 소유확인 태그와 실제로 적용되는 `robots.txt`는 [hoony83.github.io](https://github.com/hoony83/hoony83.github.io) 저장소에 있습니다.
+
 ```
 node tests/run.mjs
 node tests/run.mjs --url https://hoony83.github.io/one-wave-pro/

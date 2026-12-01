@@ -696,6 +696,14 @@ await group('V2.2.1 search and link previews', async () => {
 });
 const v221 = good + bad - legacy - v22;
 
+// ---------------------------------------------------------------- the owner's Google verification must survive every update
+await group('search registration', async () => {
+  const TAG = '<meta name="google-site-verification" content="AoJ52R9Wul9mbUYKKqtOX7Ia5eyBqYIJBdr8TSRT8Iw" />', raw = await (await fetch(url)).text();
+  ok(raw.split(TAG).length === 2 && raw.split('google-site-verification').length === 2, 'the Google verification tag is in the source exactly once');
+  ok(await T.js("document.head.querySelectorAll('meta[name=\"google-site-verification\"]').length === 1 && document.querySelectorAll('meta[name=\"google-site-verification\"]').length === 1"), 'the browser puts the Google verification tag into the head');
+});
+const reg = good + bad - legacy - v22 - v221;
+
 await group('no data leaves the page', async () => {
   const other = [...new Set(requests.filter((u) => !u.startsWith(origin + '/') && !u.startsWith('data:') && u !== 'about:blank'))];
   ok(!other.length, 'requests go only to the page itself', other.join());
@@ -710,5 +718,5 @@ server?.close();
 await sleep(800);
 try { fs.rmSync(profile, { recursive: true, force: true, maxRetries: 5, retryDelay: 300 }); } catch { /* the browser may still be closing */ }
 if (problems.length) console.log('\nProblems:\n' + problems.slice(0, 45).map((p) => ' - ' + p).join('\n') + (problems.length > 45 ? `\n   ... and ${problems.length - 45} more` : ''));
-console.log(`\n${bad ? 'FAILED' : 'ALL PASSED'}: ${good} checks ok, ${bad} failed | V2.1 checks: ${good + bad - v22 - v221}, V2.2: ${v22}, new in V2.2.1: ${v221} (${url.startsWith('http://127') ? path.basename(file) : url})`);
+console.log(`\n${bad ? 'FAILED' : 'ALL PASSED'}: ${good} checks ok, ${bad} failed | V2.1 checks: ${good + bad - v22 - v221 - reg}, V2.2: ${v22}, new in V2.2.1: ${v221}, search registration: ${reg} (${url.startsWith('http://127') ? path.basename(file) : url})`);
 process.exit(bad ? 1 : 0);
