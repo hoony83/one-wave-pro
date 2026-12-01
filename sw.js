@@ -1,6 +1,6 @@
 // ONE WAVE PRO offline copy. It only handles this app's own files and never sends data anywhere.
 // Other apps on the same github.io address share the browser's cache list, so only caches with our own prefix are removed.
-const PREFIX = 'one-wave-pro-', CACHE = PREFIX + '2.2.0';
+const PREFIX = 'one-wave-pro-', CACHE = PREFIX + '2.2.1';
 const FILES = ['./', './manifest.webmanifest', './icon-192.png', './icon-512.png'];
 const own = (p) => new URL(p, self.registration.scope).href;
 

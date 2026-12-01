@@ -1,0 +1,6 @@
+# Search engines read robots.txt only at the top of a host (https://hoony83.github.io/robots.txt).
+# This copy documents the rules of this project. Without a file at the top, crawling is allowed.
+User-agent: *
+Allow: /
+
+Sitemap: https://hoony83.github.io/one-wave-pro/sitemap.xml

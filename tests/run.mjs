@@ -24,7 +24,8 @@ let server = null, url = arg('url');
 if (!url) {
   server = createServer((q, s) => {
     const name = q.url.split('?')[0].slice(1) || 'index.html';
-    const type = { 'index.html': 'text/html; charset=utf-8', 'sw.js': 'text/javascript', 'manifest.webmanifest': 'application/manifest+json', 'icon-192.png': 'image/png', 'icon-512.png': 'image/png' }[name];
+    const type = { 'index.html': 'text/html; charset=utf-8', 'sw.js': 'text/javascript', 'manifest.webmanifest': 'application/manifest+json', 'icon-192.png': 'image/png', 'icon-512.png': 'image/png',
+      'og-image.png': 'image/png', 'robots.txt': 'text/plain; charset=utf-8', 'sitemap.xml': 'application/xml' }[name];
     if (!type) { s.writeHead(404).end(); return; }
     s.writeHead(200, { 'Content-Type': type, 'Cache-Control': 'no-store' }).end(fs.readFileSync(name === 'index.html' ? file : path.join(path.dirname(file), name)));
   });
@@ -127,6 +128,7 @@ const random = {
 const ids = Object.keys(expected), ERR = '입력값과 고점·저점 순서를 확인해 줘.';
 
 // ---------------------------------------------------------------- tests
+const TITLE = '주식 파동 계산기 무료 | 엘리엇 파동·피보나치·기간대칭 | ONE WAVE PRO';
 let bad = 0, good = 0;
 const problems = [];
 function ok(cond, name, detail = '') { if (cond) good++; else { bad++; problems.push(name + (detail ? ' -> ' + detail : '')); } }
@@ -144,7 +146,7 @@ await T.open();
 const fresh = async () => { await T.js('localStorage.clear()'); await T.reload(); };
 
 await group('title, 12 calculators, 12 guides', async () => {
-  ok(await T.js('document.title') === 'ONE WAVE PRO V2.2', 'title');
+  ok(await T.js('document.title') === TITLE, 'title');
   ok(await T.js("document.querySelector('h1').textContent") === 'ONE WAVE PRO V2.2', 'h1');
   ok(same((await T.js("[...document.querySelectorAll('#root section')].map((s) => s.id)")).sort(), [...ids].sort()), 'calculators');
   for (const i of ids) {
@@ -646,7 +648,7 @@ await group('V2.2 home-screen app and offline use', async () => {
   for (const u of [url, url + 'index.html', url + '?from=blog']) {
     await T.call('Page.navigate', { url: 'about:blank' }); await sleep(200);
     await T.open(u).catch(() => {});
-    ok(await T.js("document.title === 'ONE WAVE PRO V2.2' && document.querySelectorAll('section').length === 17").catch(() => false), 'opens without a network: ' + u.replace(url, './'));
+    ok(await T.js("document.title === '" + TITLE + "' && document.querySelectorAll('section').length === 17").catch(() => false), 'opens without a network: ' + u.replace(url, './'));
   }
   ok((await T.calc('abc', { a: 100000, b: 60000, c: 80000, now: 40000 })).text.includes('100%40,000원') && (await tables('sym_out')).length === 3, 'it calculates offline');
   ok(await T.js("[...document.getElementById('records').options].some((o) => o.value === '오프라인')"), 'the records are there offline');
@@ -665,6 +667,35 @@ await group('V2.2 data cannot leave the page (browser rule)', async () => {
 });
 const v22 = good + bad - legacy;
 
+// ---------------------------------------------------------------- new in V2.2.1: search and link previews. Read from the page's source, as a crawler does.
+if (server && !server.listening) await new Promise((r) => server.listen(Number(new URL(url).port), '127.0.0.1', r));      // the offline test had closed it
+await group('V2.2.1 search and link previews', async () => {
+  const PAGE = 'https://hoony83.github.io/one-wave-pro/', raw = await (await fetch(url)).text(), head = raw.slice(0, raw.indexOf('<style>'));
+  const meta = (n) => [...head.matchAll(/<meta (?:name|property)="([^"]+)" content="([^"]*)">/g)].filter((m) => m[1] === n).map((m) => m[2]);
+  ok((raw.match(/<title>/g) || []).length === 1 && head.includes(`<title>${TITLE}</title>`), 'one title, exactly as asked');
+  ok(Buffer.from(raw.slice(0, raw.indexOf('charset'))).length < 1024, 'the character set comes first');
+  ok(meta('description').length === 1 && meta('description')[0].length >= 50 && meta('description')[0].length <= 160, 'one description of a fitting length', String(meta('description')[0]?.length));
+  ok((head.match(/rel="canonical"/g) || []).length === 1 && head.includes(`<link rel="canonical" href="${PAGE}">`), 'the canonical address');
+  ok(!/noindex/i.test(head), 'the page may be indexed');
+  for (const [n, v] of [['og:type', 'website'], ['og:url', PAGE], ['og:image', PAGE + 'og-image.png'], ['og:image:width', '1200'], ['og:image:height', '630'], ['og:locale', 'ko_KR'], ['og:site_name', 'ONE WAVE PRO'], ['twitter:card', 'summary_large_image'], ['twitter:image', PAGE + 'og-image.png']]) ok(same(meta(n), [v]), n, meta(n).join());
+  for (const n of ['og:title', 'og:description', 'og:image:alt', 'twitter:title', 'twitter:description']) ok(meta(n).length === 1 && meta(n)[0].length > 10 && meta(n)[0].length < 120, n);
+  const ld = [...raw.matchAll(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/g)].map((m) => JSON.parse(m[1]));
+  ok(ld.length === 1 && ld[0]['@type'] === 'WebApplication' && ld[0]['@context'] === 'https://schema.org' && ld[0].url === PAGE && ld[0].offers.price === '0' && ld[0].offers.priceCurrency === 'KRW' && ld[0].applicationCategory === 'FinanceApplication', 'structured data of a free web application');
+  ok(!('aggregateRating' in ld[0]) && !('review' in ld[0]), 'no invented ratings or reviews');
+  ok(ld[0].softwareVersion === /const VERSION='([^']+)'/.exec(raw)[1] && (await (await fetch(new URL('sw.js', url))).text()).includes(`'${ld[0].softwareVersion}'`), 'the same version in the data, the page and the offline helper');
+  const said = head.replace(/<script type="application/g, '<') + JSON.stringify(ld);
+  ok(!/추천|승률|적중|수익 보장|매수 신호|매도 신호|확률/.test(said) && /관찰/.test(meta('description')[0]) && /관찰/.test(meta('og:description')[0]), 'search texts promise nothing');
+  ok(raw.includes('<h1>ONE WAVE PRO V2.2</h1>') && /<noscript><p>[^<]{60,}<\/p><\/noscript>/.test(raw) && await T.js("!document.querySelector('noscript').offsetHeight"), 'the heading is unchanged; the no-JavaScript text is invisible with JavaScript');
+  const img = Buffer.from(await (await fetch(new URL('og-image.png', url))).arrayBuffer());
+  ok(img.toString('latin1', 1, 4) === 'PNG' && img.readUInt32BE(16) === 1200 && img.readUInt32BE(20) === 630 && img.length > 20000 && img.length < 1000000, 'the share image is 1200 x 630 and below 1 MB', String(img.length));
+  const map = await fetch(new URL('sitemap.xml', url)), xml = await map.text();
+  ok(/xml/.test(map.headers.get('content-type')) && same([...xml.matchAll(/<loc>([^<]+)<\/loc>/g)].map((m) => m[1]), [PAGE]) && /<lastmod>\d{4}-\d\d-\d\d<\/lastmod>/.test(xml) && xml.startsWith('<?xml'), 'the sitemap lists exactly the canonical address');
+  ok(await T.js(`!new DOMParser().parseFromString(${JSON.stringify(xml)}, 'application/xml').querySelector('parsererror')`), 'the sitemap is well-formed');
+  const rob = await (await fetch(new URL('robots.txt', url))).text();
+  ok(/^User-agent: \*$/m.test(rob) && /^Allow: \/$/m.test(rob) && !/^Disallow:/m.test(rob) && rob.includes('Sitemap: ' + PAGE + 'sitemap.xml'), 'robots.txt blocks nothing and names the sitemap');
+});
+const v221 = good + bad - legacy - v22;
+
 await group('no data leaves the page', async () => {
   const other = [...new Set(requests.filter((u) => !u.startsWith(origin + '/') && !u.startsWith('data:') && u !== 'about:blank'))];
   ok(!other.length, 'requests go only to the page itself', other.join());
@@ -679,5 +710,5 @@ server?.close();
 await sleep(800);
 try { fs.rmSync(profile, { recursive: true, force: true, maxRetries: 5, retryDelay: 300 }); } catch { /* the browser may still be closing */ }
 if (problems.length) console.log('\nProblems:\n' + problems.slice(0, 45).map((p) => ' - ' + p).join('\n') + (problems.length > 45 ? `\n   ... and ${problems.length - 45} more` : ''));
-console.log(`\n${bad ? 'FAILED' : 'ALL PASSED'}: ${good} checks ok, ${bad} failed | V2.1 checks: ${good + bad - v22}, new in V2.2: ${v22} (${url.startsWith('http://127') ? path.basename(file) : url})`);
+console.log(`\n${bad ? 'FAILED' : 'ALL PASSED'}: ${good} checks ok, ${bad} failed | V2.1 checks: ${good + bad - v22 - v221}, V2.2: ${v22}, new in V2.2.1: ${v221} (${url.startsWith('http://127') ? path.basename(file) : url})`);
 process.exit(bad ? 1 : 0);

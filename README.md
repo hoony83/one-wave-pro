@@ -47,8 +47,9 @@
 |---|---|
 | `index.html` | 계산기 전체(외부 라이브러리 없음) |
 | `sw.js`, `manifest.webmanifest`, `icon-*.png` | 홈 화면 설치와 오프라인 실행 |
+| `og-image.png`, `sitemap.xml`, `robots.txt` | 링크 공유 이미지와 검색엔진용 파일. `robots.txt`는 도메인 최상위에 있을 때만 적용되므로 참고용 |
 | `tests/run.mjs` | 자동 테스트(Node.js 22 이상, Edge 또는 Chrome 필요) |
-| `tests/make-icons.mjs` | 아이콘 생성(Node.js 22.2 이상) |
+| `tests/make-icons.mjs`, `tests/og-image.html` | 아이콘 생성(Node.js 22.2 이상), 공유 이미지 원본 |
 
 ```
 node tests/run.mjs
