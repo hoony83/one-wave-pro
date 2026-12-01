@@ -1,5 +1,9 @@
-<!doctype html><html lang="ko"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'unsafe-inline'; style-src 'unsafe-inline'; img-src 'self'; manifest-src 'self'; worker-src 'self'; connect-src 'none'; base-uri 'none'; form-action 'none'"><meta name="theme-color" content="#101722"><meta name="apple-mobile-web-app-title" content="WAVE PRO"><meta name="description" content="엘리엇 파동, 피보나치, 가격·기간대칭을 설치나 로그인 없이 계산하는 무료 주식 파동 계산기. 종목 저장과 예상 변곡일 달력을 지원하는 관찰용 도구입니다."><link rel="manifest" href="./manifest.webmanifest"><link rel="icon" href="./icon-192.png"><link rel="apple-touch-icon" href="./icon-192.png"><title>주식 파동 계산기 무료 | 엘리엇 파동·피보나치·기간대칭 | ONE WAVE PRO</title><link rel="canonical" href="https://hoony83.github.io/one-wave-pro/">
-<!-- 구글 소유확인 태그: 지우지 마세요 --><meta name="google-site-verification" content="AoJ52R9Wul9mbUYKKqtOX7Ia5eyBqYIJBdr8TSRT8Iw" />
+<!doctype html><html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="google-site-verification" content="AoJ52R9Wul9mbUYKKqtOX7Ia5eyBqYIJBdr8TSRT8Iw" />
+<!-- 위 구글 소유확인 태그를 지우지 마세요 -->
+<meta name="viewport" content="width=device-width,initial-scale=1"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'unsafe-inline'; style-src 'unsafe-inline'; img-src 'self'; manifest-src 'self'; worker-src 'self'; connect-src 'none'; base-uri 'none'; form-action 'none'"><meta name="theme-color" content="#101722"><meta name="apple-mobile-web-app-title" content="WAVE PRO"><meta name="description" content="엘리엇 파동, 피보나치, 가격·기간대칭을 설치나 로그인 없이 계산하는 무료 주식 파동 계산기. 종목 저장과 예상 변곡일 달력을 지원하는 관찰용 도구입니다."><link rel="manifest" href="./manifest.webmanifest"><link rel="icon" href="./icon-192.png"><link rel="apple-touch-icon" href="./icon-192.png"><title>주식 파동 계산기 무료 | 엘리엇 파동·피보나치·기간대칭 | ONE WAVE PRO</title><link rel="canonical" href="https://hoony83.github.io/one-wave-pro/">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="ONE WAVE PRO">
 <meta property="og:locale" content="ko_KR">
@@ -26,7 +30,9 @@ table.cal{table-layout:fixed;margin-top:8px}table.cal th,table.cal td{text-align
 table.cal td.off{color:#8494a8}table.cal td.today{outline:2px solid #60a5fa;outline-offset:-2px}table.cal td b{display:block;width:22px;margin:3px auto 0;border-radius:11px;background:#ffd477;color:#101722;font-size:13px;line-height:22px}
 label.file{border:1px dashed #52647a;border-radius:8px;padding:10px;margin:5px 0}.png{margin-top:12px}button:focus-visible,input:focus-visible,select:focus-visible,summary:focus-visible,a:focus-visible{outline:3px solid #60a5fa;outline-offset:1px}
 body.light h3{color:#245b80}body.light .warn{color:#8a4b00!important}body.light details.more summary{color:#334155}body.light table.cal td.off{color:#64748b}body.light canvas,body.light table.cal td,body.light table.cal th{border-color:#cbd5e1}
-</style><main><h1>ONE WAVE PRO V2.2</h1><p>엘리엇 파동 · 가격대칭 · 기간대칭 · 리스크 관리 | 예시값을 실제 값으로 변경</p><noscript><p>이 계산기를 사용하려면 브라우저에서 JavaScript를 켜 주세요. ABC 하락파동, 상승 3파·5파, 하락 3·5파, 피보나치 되돌림·로그 확장·중첩 가격대, 기간대칭, 거래일, 손익비·매수 수량, 분할매수·분할매도를 계산할 수 있습니다.</p></noscript><button id="theme">라이트 / 다크 전환</button><button id="install" type="button" hidden>홈 화면에 설치</button><label>종목명<input id="stock" placeholder="종목명 또는 코드"></label><div class="fields"><button id="save">종목 분석 저장</button><button id="load">저장 분석 불러오기</button></div><select id="records" aria-label="저장 종목"></select><button id="del">선택 기록 삭제</button><details class="help" id="guide"><summary>처음 사용한다면 · 전체 사용설명서</summary>
+</style>
+</head>
+<body><main><h1>ONE WAVE PRO V2.2</h1><p>엘리엇 파동 · 가격대칭 · 기간대칭 · 리스크 관리 | 예시값을 실제 값으로 변경</p><noscript><p>이 계산기를 사용하려면 브라우저에서 JavaScript를 켜 주세요. ABC 하락파동, 상승 3파·5파, 하락 3·5파, 피보나치 되돌림·로그 확장·중첩 가격대, 기간대칭, 거래일, 손익비·매수 수량, 분할매수·분할매도를 계산할 수 있습니다.</p></noscript><button id="theme">라이트 / 다크 전환</button><button id="install" type="button" hidden>홈 화면에 설치</button><label>종목명<input id="stock" placeholder="종목명 또는 코드"></label><div class="fields"><button id="save">종목 분석 저장</button><button id="load">저장 분석 불러오기</button></div><select id="records" aria-label="저장 종목"></select><button id="del">선택 기록 삭제</button><details class="help" id="guide"><summary>처음 사용한다면 · 전체 사용설명서</summary>
 <p><b>1. 시작하기</b><br>메뉴에서 계산기 선택 → 사용법과 파동 그림 확인 → 예시값을 차트의 실제 가격·날짜로 교체. 결과는 자동으로 계산됨.</p>
 <p><b>2. 가격과 기간 함께 보기</b><br>통합 계산기에 ①②③의 가격과 날짜, 현재가를 입력하면 진행률, 비율별 목표 가격, 남은 등락률, 예상 날짜, 중첩 구간을 표시. 기준일에는 오늘 날짜(한국)가 자동으로 입력됨.</p>
 <p><b>3. 비율</b><br>통합 계산기는 23.6~423.6%의 12개 비율을 표시. 다른 파동 계산기는 결과 아래의 '전체·사용자 비율'을 펼쳐 확인 (중첩 가격대 계산은 기존 비율 사용). 원하는 비율은 설정에서 추가.</p>
@@ -361,4 +367,4 @@ if('serviceWorker' in navigator&&window.isSecureContext&&/^https?:$/.test(locati
 let installer=null;addEventListener('beforeinstallprompt',e=>{e.preventDefault();installer=e;$('install').hidden=false});
 $('install').onclick=async()=>{if(!installer)return;$('install').hidden=true;installer.prompt();await installer.userChoice.catch(()=>{});installer=null};
 addEventListener('appinstalled',()=>{$('install').hidden=true});
-</script></html>
+</script></body></html>

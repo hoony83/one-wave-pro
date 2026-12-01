@@ -25,7 +25,7 @@ if (!url) {
   server = createServer((q, s) => {
     const name = q.url.split('?')[0].slice(1) || 'index.html';
     const type = { 'index.html': 'text/html; charset=utf-8', 'sw.js': 'text/javascript', 'manifest.webmanifest': 'application/manifest+json', 'icon-192.png': 'image/png', 'icon-512.png': 'image/png',
-      'og-image.png': 'image/png', 'robots.txt': 'text/plain; charset=utf-8', 'sitemap.xml': 'application/xml' }[name];
+      'og-image.png': 'image/png', 'robots.txt': 'text/plain; charset=utf-8', 'sitemap.xml': 'application/xml', 'googleb5b79d93d2272940.html': 'text/html; charset=utf-8' }[name];
     if (!type) { s.writeHead(404).end(); return; }
     s.writeHead(200, { 'Content-Type': type, 'Cache-Control': 'no-store' }).end(fs.readFileSync(name === 'index.html' ? file : path.join(path.dirname(file), name)));
   });
@@ -701,6 +701,14 @@ await group('search registration', async () => {
   const TAG = '<meta name="google-site-verification" content="AoJ52R9Wul9mbUYKKqtOX7Ia5eyBqYIJBdr8TSRT8Iw" />', raw = await (await fetch(url)).text();
   ok(raw.split(TAG).length === 2 && raw.split('google-site-verification').length === 2, 'the Google verification tag is in the source exactly once');
   ok(await T.js("document.head.querySelectorAll('meta[name=\"google-site-verification\"]').length === 1 && document.querySelectorAll('meta[name=\"google-site-verification\"]').length === 1"), 'the browser puts the Google verification tag into the head');
+  // Google reported the tag as missing when the source had no <head>: browsers add one by themselves. So read the plain source, without a browser.
+  const bare = raw.replace(/<!--[\s\S]*?-->/g, '').replace(/<(script|style|noscript|template)\b[\s\S]*?<\/\1>/gi, ''), one = (t) => bare.split(t).length === 2, at = (t) => bare.indexOf(t);
+  const order = ['<html lang="ko">', '<head>', '</head>', '<body>', '</body>', '</html>'];
+  ok(order.every(one) && order.every((t, i) => !i || at(order[i - 1]) < at(t)), 'the source itself has one head and one body, in order');
+  ok(one(TAG) && at('<head>') < at(TAG) && at(TAG) < at('</head>') && raw.includes('\n' + TAG + '\n'), 'the tag is between <head> and </head>, on its own line, not in a comment or script');
+  ok(!bare.slice(at('</head>') + 7, at('<body>')).trim() && !/<(?!\/?(?:meta|link|title)\b)\/?[a-z]/i.test(bare.slice(at('<head>') + 6, at('</head>'))), 'nothing in the head can end it early');
+  const gf = await fetch(new URL('googleb5b79d93d2272940.html', url), { redirect: 'manual' }), body = await gf.text();
+  ok(gf.status === 200 && body.trimEnd() === 'google-site-verification: googleb5b79d93d2272940.html', 'the Google verification file is served unchanged', gf.status + ' ' + body.slice(0, 80));
 });
 const reg = good + bad - legacy - v22 - v221;
 
